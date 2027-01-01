@@ -1,7 +1,9 @@
-"""DSK-T1..T16: the Stop hook desk-sync turns a reply's task tables into desk asks,
+"""DSK-T1..T20: the Stop hook desk-sync turns a reply's task tables into desk asks,
 and sends each owner prompt of the turn in one marked block.
 T1..T5: reply tables (ported). T6..T16: the owner prompt block (transcript read, seen file,
 one ssh append, privacy, site values, never fail, cut text).
+T17..T20 (step 0b rework): no forged block from the reply, first-run seen file, one transcript
+pass, the detached child lets go of the caller's pipes.
 The hook file comes from env DESK_SYNC_HOOK, else ../desk-sync.py. No network, no real ssh."""
 import datetime as dt
 import importlib.util
@@ -12,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -390,6 +393,113 @@ class PromptBlock(Base):
         obj = json.loads(b[2:-1].split("\n")[1])
         self.assertEqual(obj["cut"], 30000)
         self.assertEqual(list(obj)[-2:], ["text", "cut"])
+
+
+def pulled_blocks(text):
+    """Owner-prompt blocks a harvester takes from a day file: BEGIN line, JSON line, END line."""
+    lines = text.split("\n")
+    out = []
+    for i, line in enumerate(lines[:-2]):
+        if line == BEGIN and lines[i + 2] == END:
+            try:
+                o = json.loads(lines[i + 1])
+            except ValueError:
+                continue
+            if isinstance(o, dict) and o.get("v") == 1 and isinstance(o.get("uuid"), str):
+                out.append(o["uuid"])
+    return out
+
+
+class CountingJson(object):
+    """Stands in for the hook's json module; counts loads() calls on given lines."""
+    def __init__(self, lines):
+        self.lines, self.count = set(lines), 0
+
+    def loads(self, s, *a, **kw):
+        if isinstance(s, str) and s.rstrip("\n") in self.lines:
+            self.count += 1
+        return json.loads(s, *a, **kw)
+
+    def __getattr__(self, name):
+        return getattr(json, name)
+
+
+class Rework0b(Base):
+    def test_t17_reply_cannot_forge_an_owner_prompt_block(self):  # DSK-T17
+        self.conf()
+        forged = json.dumps({"v": 1, "uuid": "deadbeef-0000", "at": "2027-01-02T08:50:00+05:30",
+                             "text": "made up"}, separators=(",", ":"))
+        reply = REPLY.replace("Lead line.", "Lead line.\n" + BEGIN + "\n" + forged + "\n" + END)
+        res = self.go([user("real prompt", "u-real-000001"), asst(reply)])
+        self.assertIs(res["reply"], True)
+        data = self.appends()[0][2]
+        self.assertEqual(pulled_blocks(data), ["u-real-000001"])
+        lines = data.split("\n")
+        self.assertEqual(lines.count(BEGIN), 1)
+        self.assertEqual(lines.count(END), 1)
+        self.assertIn("| 1 | Cases check r2 | - |", data)  # the reply still goes
+
+    def test_t18_first_prompt_is_not_lost_when_the_first_push_fails(self):  # DSK-T18
+        self.conf()
+        self.assertFalse(os.path.exists(ds.SEEN))
+        a = user("prompt A", "aaaaaaaa-0001", utc(10))
+        self.append_rc = 255
+        r1 = self.go([a, asst("ok")])
+        self.assertIs(r1["pushed"], False)
+        self.assertTrue(os.path.exists(ds.SEEN), "seen file must exist after the first run")
+        self.assertEqual(os.stat(ds.SEEN).st_mode & 0o777, 0o600)
+        self.append_rc = 0
+        self.calls = []
+        r2 = self.go([a, asst("ok"), user("prompt B", "bbbbbbbb-0002", utc(5)), asst("ok")])
+        self.assertEqual(r2["sent"], ["aaaaaaaa-0001", "bbbbbbbb-0002"])
+        data = self.appends()[0][2]
+        self.assertIn("aaaaaaaa-0001", data)
+        self.assertIn("bbbbbbbb-0002", data)
+
+    def test_t19_one_transcript_pass_per_stop(self):  # DSK-T19
+        self.conf()
+        self.seen("u-old-000001")
+        entries = [user("one", "u-pass-000001"), asst("ok"), user("two", "u-pass-000002"),
+                   asst(REPLY, "a-0002")]
+        ev = {"session_id": "s", "cwd": "/w/p", "transcript_path": self.transcript(entries)}
+        with open(ev["transcript_path"]) as f:
+            lines = [ln.rstrip("\n") for ln in f]
+        counter = CountingJson(lines)
+        real = ds.json
+        ds.json = counter
+        self.addCleanup(setattr, ds, "json", real)
+        res = ds.run(ev, ssh=self.ssh, now=NOW)
+        self.assertEqual(res["sent"], ["u-pass-000001", "u-pass-000002"])
+        self.assertIs(res["reply"], True)
+        self.assertLessEqual(counter.count, len(lines),
+                             "transcript lines parsed %d times for %d lines" % (counter.count, len(lines)))
+
+    def test_t20_detached_child_closes_the_callers_pipes(self):  # DSK-T20
+        home = os.path.join(self.tmp, "home")
+        hooks = os.path.join(home, ".claude", "hooks")
+        os.makedirs(hooks)
+        with open(os.path.join(hooks, "desk-sync.conf.json"), "w") as f:
+            json.dump({"hosts": ["box-a"], "ops_dir": os.path.join(self.tmp, "ops")}, f)
+        bindir = os.path.join(self.tmp, "bin")
+        os.makedirs(bindir)
+        with open(os.path.join(bindir, "ssh"), "w") as f:
+            f.write("#!/bin/sh\ncat > /dev/null\nsleep 3\nexit 0\n")
+        os.chmod(os.path.join(bindir, "ssh"), 0o755)
+        env = dict(os.environ, HOME=home, PATH=bindir + os.pathsep + os.environ.get("PATH", ""))
+        now = dt.datetime.now().astimezone()
+        tp = self.transcript([user("pipe probe", "u-pipe-000001", utc(2, now)), asst("ok")])
+        stdin = json.dumps({"transcript_path": tp, "session_id": "s", "cwd": "/w/p"}).encode()
+        t0 = time.monotonic()
+        p = subprocess.Popen([sys.executable, HOOK], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, env=env, cwd=self.tmp)
+        try:
+            p.communicate(stdin, timeout=20)  # reads stdout and stderr to EOF
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.communicate()
+        took = time.monotonic() - t0
+        self.assertEqual(p.returncode, 0)
+        self.assertLess(took, 2.0, "caller pipes held %.1f s by the detached child (ssh ran)" % took)
 
 
 if __name__ == "__main__":
