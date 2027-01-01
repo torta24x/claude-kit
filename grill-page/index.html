@@ -69,7 +69,7 @@ body.closed > :not(#closed){display:none!important}
 <script>
 {
 const ROUND = 1;
-const PAGE = {session: '__SESSION__', ticket: 'KIT-n'}; // where this page came from: the tmux session name and the ticket
+const PAGE = {session: '__SESSION__', ticket: 'KIT-n'}; // where this page came from: the tmux session name and the ticket; add time: true to count your own time on it (see "time:")
 const Q = [
 {id:'Q1',p:0,t:'Sample 1: approval limit on a purchase order',mod:'Purchase orders (sample card)',q:'When an approved order is raised, does it check the budget again?',ex:'Order ORD-101 approved at 400; raised to 460; budget left 30.',rec:'a',why:'A raised order spends more; the check keeps the budget honest.',o:[
 {k:'a',t:'Re-check; over budget goes back for approval',m:'<div class="nv">ORD-101 raised</div>Over budget by 30: sent for approval'},
@@ -87,6 +87,36 @@ Q.sort((a,b)=>a.p-b.p);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ans = {};
 let db = null;
+// time: how long this page was in front with a person at it: 5 minute slots, numbers only, no name. OFF unless PAGE has time: true, a ticket and a db.
+// Everybody who opens the page is counted, and everybody who can open it can read the numbers in its db: switch it on only for a page of your own. Keep this block the same on all pages.
+(() => {
+  const BEAT = 30000, IDLE = 60000, SLOT = 300000, SAVE = 60000, MOST = 10, me = Math.random().toString(16).slice(2, 10).padEnd(8, '0');
+  const ticket = typeof PAGE !== 'undefined' && PAGE && /^T-\d{1,9}$/.test(String(PAGE.ticket)) ? PAGE.ticket : null; if (!ticket || PAGE.time !== true) return;
+  const store = () => (typeof db !== 'undefined' && db ? db : null), days = new Map();
+  let last = 0, busy = false;
+  const heard = () => { last = Date.now(); };
+  for (const t of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'scroll', 'touchstart', 'touchmove']) addEventListener(t, heard, { passive: true, capture: true });
+  async function save() {
+    const to = store(); if (busy || !to) return; busy = true;
+    try {
+      for (const [day, d] of days) {
+        if (!d.dirty) continue; d.dirty = false;
+        try { await to.doc('time/' + day + '-' + me).set({ kind: 'time', ticket, day, s: { ...d.s } }); } catch { d.dirty = true; }
+      }
+    } finally { busy = false; }
+  }
+  setInterval(() => {
+    const now = Date.now();
+    if (!store() || document.visibilityState !== 'visible' || navigator.webdriver || !last || now - last >= IDLE) return;
+    const day = new Date(now).toISOString().slice(0, 10), slot = String(Math.floor(now / SLOT));
+    let d = days.get(day); if (!d) days.set(day, d = { s: {}, dirty: false });
+    if ((d.s[slot] || 0) < MOST) { d.s[slot] = (d.s[slot] || 0) + 1; d.dirty = true; }
+  }, BEAT);
+  setInterval(save, SAVE);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(); });
+  addEventListener('pagehide', save);
+})();
+// time-end
 const qs = document.getElementById('qs');
 let html = '', tier = -1;
 for (const q of Q) {
