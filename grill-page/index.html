@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Decision sheet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain decision sheet, the reader answers fast
+   IDEA: a site-inspection checklist, one card per decision
+   PICTURE: each option shows a small mock of how the screen will look
+   COLOUR and TYPE: white, ink #101418, navy bar #1b2a4a, yellow #ffd84a only on the recommended mark; Manrope
+   LAYOUT: sticky status bar, cards P0 then P1 then P2, decided table at foot */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#e9ecef);--mut:light-dark(#5b6470,#9aa3ad);--line:light-dark(#dfe3e8,#2a3139);--card:light-dark(#f7f8fa,#171c22);--navy:#1b2a4a;--yel:#ffd84a;--sel:light-dark(#e8eefc,#1e2a44);--selb:light-dark(#3557c7,#7d9cff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+.bar{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff;padding:10px max(4vw,14px);display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.bar b{font-size:15px}.meter{flex:1 1 120px;height:8px;background:#ffffff33;border-radius:4px;overflow:hidden}.meter i{display:block;height:100%;background:var(--yel);width:0}
+.bar label{font-size:14px;display:flex;gap:6px;align-items:center;cursor:pointer}
+#doneBtn{margin-left:auto;background:#fff}
+.bar button{font:600 14px Manrope,sans-serif;background:var(--yel);color:#101418;border:0;border-radius:6px;padding:8px 12px;cursor:pointer;min-height:40px}
+main{max-width:1000px;margin:0 auto;padding:24px max(4vw,14px) 64px}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.1;margin:8px 0 6px;text-wrap:balance}
+.lede{color:var(--mut);margin:0 0 18px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 26px}
+.facts div{border:1px solid var(--line);border-radius:8px;padding:10px}.facts b{display:block;font-size:22px}.facts span{font-size:13px;color:var(--mut)}
+h2{font-size:18px;margin:28px 0 10px}
+.q{border:1px solid var(--line);border-radius:10px;padding:16px;margin:0 0 16px;background:var(--card)}
+.q h3{margin:0 0 6px;font-size:17px}.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-right:6px;background:var(--line)}
+.p0{background:#c62828;color:#fff}.p1{background:#ef6c00;color:#fff}.p2{background:#607d8b;color:#fff}
+.meta{font-size:14px;color:var(--mut);margin:2px 0}.meta b{color:var(--ink)}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:12px 0}
+.opt{border:2px solid var(--line);border-radius:8px;padding:10px;cursor:pointer;background:var(--bg);display:flex;flex-direction:column;gap:6px}
+.opt.on{border-color:var(--selb);background:var(--sel)}
+.opt .t{font-weight:700;display:flex;gap:8px;align-items:flex-start}.opt input{margin-top:4px;width:18px;height:18px}
+.star{background:var(--yel);color:#101418;font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px;white-space:nowrap}
+.mock{border:1px solid var(--line);border-radius:6px;font-size:12.5px;padding:8px;background:light-dark(#fff,#0d1116);line-height:1.4}
+.mock .nv{background:var(--navy);color:#fff;padding:3px 6px;border-radius:3px;font-weight:700;margin:-8px -8px 6px}
+.mock .big{font-size:18px;font-weight:700}.mock .chip{display:inline-block;border:1px solid var(--line);border-radius:10px;padding:0 6px;margin:2px 2px 0 0}
+.rec{font-size:14px;margin:4px 0 8px}.rec b{background:var(--yel);color:#101418;padding:0 4px;border-radius:3px}
+textarea{width:100%;font:16px Manrope,sans-serif;border:1px solid var(--line);border-radius:6px;padding:8px;background:var(--bg);color:var(--ink);min-height:44px}
+.row{display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.row button{font:600 14px Manrope,sans-serif;border-radius:6px;padding:9px 14px;cursor:pointer;min-height:42px;border:1px solid var(--selb);background:var(--selb);color:#fff}
+.row button.ghost{background:transparent;color:var(--selb)}
+.done{color:#2e7d32;font-weight:700;font-size:14px}
+.hideAns .q.ans{display:none}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:6px;text-align:left;vertical-align:top}
+.note{background:var(--sel);border-radius:8px;padding:10px;margin:10px 0;font-size:14px}
+:focus-visible{outline:3px solid var(--selb);outline-offset:2px}
+</style></head><body>
+<div class="bar"><b>Decision sheet</b><span id="cnt">Total 0, answered 0, open 0</span><div class="meter"><i id="mtr"></i></div><label><input type="checkbox" id="onlyOpen" checked> Only unanswered</label><button id="allRec" type="button">Confirm ★ for all open</button><button id="doneBtn" type="button" aria-live="polite">Done</button></div>
+<main id="main" class="hideAns">
+<h1>Sample page: 3 decisions</h1>
+<p class="lede">Each card holds its context, then options. ★ is preselected; every card also has (s) Skip this task for now. After you answer, press Done.</p>
+<div class="facts"><div><b>3</b><span>sample decisions</span></div><div><b>1</b><span>money or process rule</span></div><div><b>0</b><span>changes before you answer</span></div></div>
+<p id="dbmsg" class="note" hidden>Answers cannot be saved from this view. Reply in chat instead, for example "Q1 a, Q2 rec".</p>
+<div id="qs"></div>
+<h2>Decided</h2>
+<p id="alldone" class="note" hidden>All answered. Press Done.</p>
+<div class="scroll"><table><thead><tr><th>Q</th><th>Choice</th><th>Comment</th><th>When</th></tr></thead><tbody id="dec"></tbody></table></div>
+</main>
+<script>
+{
+const ROUND = 1;
+const PAGE = {session: '__SESSION__', ticket: 'KIT-n'}; // where this page came from: the tmux session name and the ticket
+const Q = [
+{id:'Q1',p:0,t:'Sample 1: approval limit on a purchase order',mod:'Purchase orders (sample card)',q:'When an approved order is raised, does it check the budget again?',ex:'Order ORD-101 approved at 400; raised to 460; budget left 30.',rec:'a',why:'A raised order spends more; the check keeps the budget honest.',o:[
+{k:'a',t:'Re-check; over budget goes back for approval',m:'<div class="nv">ORD-101 raised</div>Over budget by 30: sent for approval'},
+{k:'b',t:'Keep as is: approval stands, no re-check',m:'ORD-101 raised, stays Approved'}]},
+{id:'Q2',p:1,t:'Sample 2: what a short close frees',mod:'Purchase orders, short close (sample card)',q:'When an order is closed short, what is freed?',ex:'Order of 500 bags, 480 received, closed short.',rec:'a',why:'It matches what the code does today.',o:[
+{k:'a',t:'Receipt side only (what is built today)',m:'Order closed at 480; 20 bags no longer expected'},
+{k:'b',t:'Also free the unspent budget',m:'Order closed at 480; budget for 20 bags released'},
+{k:'c',t:'Ask the user each time',m:'A dialog asks: free the budget? Yes or No'}]},
+{id:'Q3',p:2,t:'Sample 3: print a rejection note',mod:'Goods receipt (sample card)',q:'Print a rejection note document?',ex:'A receipt rejects 20 bags.',rec:'a',why:'No user has asked for it yet.',o:[
+{k:'a',t:'Not built for now',m:'Rejected quantity shows on the receipt only'},
+{k:'b',t:'Build the print',m:'Rejection note RN-001 as a PDF'}]},
+];
+for (const x of Q) x.o.push({k:'s',t:'Skip this task for now',m:'Ticket stays parked; asked again later'});
+Q.sort((a,b)=>a.p-b.p);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ans = {};
+let db = null;
+const qs = document.getElementById('qs');
+let html = '', tier = -1;
+for (const q of Q) {
+  if (q.p !== tier) { tier = q.p; html += `<h2 class="tier" data-p="${tier}">P${tier} ${['money, process or big branches','what gets built next','close or tidy'][tier]}</h2>`; }
+  html += `<section class="q" id="${q.id}" data-p="${q.p}"><h3><span class="tag p${q.p}">P${q.p}</span>${q.id}: ${q.t}</h3>
+  <p class="meta"><b>Module:</b> ${q.mod}</p><p class="meta"><b>Question:</b> ${q.q}</p><p class="meta"><b>Example:</b> ${q.ex}</p>
+  <div class="opts">${q.o.map(o => `<label class="opt${o.k===q.rec?' on':''}"><span class="t"><input type="radio" name="${q.id}" value="${o.k}"${o.k===q.rec?' checked':''}><span>(${o.k}) ${o.t}</span>${o.k===q.rec?'<span class="star">★ rec</span>':''}</span><div class="mock">${o.m}</div></label>`).join('')}</div>
+  <p class="rec"><b>★ (${q.rec})</b> ${q.why}</p>
+  <textarea placeholder="Comment (optional)" aria-label="Comment for ${q.id}"></textarea>
+  <div class="row"><button type="button" class="cf">Confirm answer</button><button type="button" class="ghost ro" hidden>Reopen</button><span class="done" hidden></span></div></section>`;
+}
+qs.innerHTML = html;
+const card = id => document.getElementById(id);
+function paint() {
+  let a = 0;
+  for (const q of Q) {
+    const c = card(q.id), r = ans[q.id], on = !!(r && r.answered);
+    if (on) a++;
+    c.classList.toggle('ans', on);
+    c.querySelector('.cf').hidden = on; c.querySelector('.ro').hidden = !on;
+    const d = c.querySelector('.done'); d.hidden = !on; d.textContent = on ? `Answered: (${r.choice})` : '';
+    if (r && r.choice) { const i = c.querySelector(`input[value="${r.choice}"]`); if (i && !c.dataset.touched) { i.checked = true; sync(c); } }
+    if (r && r.comment && !c.dataset.touched) c.querySelector('textarea').value = r.comment;
+  }
+  for (const h of document.querySelectorAll('.tier')) h.hidden = document.getElementById('onlyOpen').checked && Q.filter(q => q.p == h.dataset.p).every(q => ans[q.id]?.answered);
+  document.getElementById('cnt').textContent = `Total ${Q.length}, answered ${a}, open ${Q.length - a}`;
+  document.getElementById('mtr').style.width = (a / Q.length * 100) + '%';
+  document.getElementById('alldone').hidden = a < Q.length;
+  const rows = Q.filter(q => ans[q.id]?.answered).map(q => { const r = ans[q.id]; return `<tr><td>${q.id}</td><td>(${esc(r.choice)}) ${esc(q.o.find(o => o.k === r.choice)?.t)}</td><td>${esc(r.comment)}</td><td>${esc((r.at || '').slice(0, 16).replace('T', ' '))}</td></tr>`; });
+  document.getElementById('dec').innerHTML = rows.join('') || '<tr><td colspan="4">Nothing answered yet.</td></tr>';
+}
+function sync(c) { for (const l of c.querySelectorAll('.opt')) l.classList.toggle('on', l.querySelector('input').checked); }
+async function save(q, answered) {
+  const c = card(q.id);
+  const rec = {q: q.id, round: ROUND, choice: c.querySelector('input:checked')?.value || q.rec, rec: q.rec, comment: c.querySelector('textarea').value.trim(), answered, at: new Date().toISOString()};
+  ans[q.id] = rec; delete c.dataset.touched; paint(); doneAgain();
+  if (!db) { document.getElementById('dbmsg').hidden = false; return; }
+  try { await track(db.doc('answers/' + q.id).set(rec)); } catch (e) { document.getElementById('dbmsg').hidden = false; }
+}
+qs.addEventListener('change', e => { const c = e.target.closest('.q'); if (c) { c.dataset.touched = '1'; sync(c); } });
+qs.addEventListener('input', e => { const c = e.target.closest('.q'); if (c) c.dataset.touched = '1'; });
+qs.addEventListener('click', e => {
+  const c = e.target.closest('.q'); if (!c) return; const q = Q.find(x => x.id === c.id);
+  if (e.target.classList.contains('cf')) save(q, true);
+  if (e.target.classList.contains('ro')) save(q, false);
+});
+document.getElementById('onlyOpen').addEventListener('change', e => { document.getElementById('main').classList.toggle('hideAns', e.target.checked); paint(); });
+document.getElementById('allRec').addEventListener('click', async () => { for (const q of Q) if (!ans[q.id]?.answered) await save(q, true); });
+// done: the Done button (one click wakes the session that made the page). Keep this block the same on all question pages.
+// Publish with capabilities {db: {}, comments: {}}. PAGE = the tmux session and the ticket this page came from: the page maker sets both.
+const doneBtn = document.getElementById('doneBtn'), saving = new Set(); doneBtn.dataset.session = PAGE.session;
+const track = p => { saving.add(p); const off = () => saving.delete(p); p.then(off, off); return p; };
+const doneAgain = () => { if (!doneBtn.disabled) doneBtn.textContent = 'Done'; }; // an answer changed after Done
+doneBtn.addEventListener('click', async () => {
+  doneBtn.disabled = true; doneBtn.textContent = 'Sending'; let saved = false, sent = false;
+  await Promise.allSettled([...saving]);
+  await Promise.all([
+    (async () => { try { if (!db) return; await db.doc('meta/done').set({at: new Date().toISOString(), round: ROUND, session: PAGE.session, ticket: PAGE.ticket}); saved = true; } catch { /* said below */ } })(),
+    (async () => { try { const comments = window.claude ? await window.claude.use('comments') : null; if (!comments || await comments.canSendToClaude() !== 'available') return;
+      await comments.sendToClaude({anchor: await comments.anchorFor(doneBtn), text: `Owner pressed Done: answers saved in db collection answers, round ${ROUND}. Read them and continue.`}); sent = true; } catch { /* Com tells the session */ } })(),
+  ]);
+  doneBtn.textContent = sent ? `Sent to ${PAGE.session}` : saved ? `Saved; Com will tell ${PAGE.session}` : 'Not sent: write "answered" in the chat'; doneBtn.disabled = false;
+});
+paint();
+const t = setTimeout(() => { if (!db) document.getElementById('dbmsg').hidden = false; }, 10000);
+(async () => {
+  try {
+    db = await claude.use('db');
+    clearTimeout(t);
+    if (!db) { document.getElementById('dbmsg').hidden = false; return; }
+    db.collection('answers').where('round', '==', ROUND).onSnapshot(snap => {
+      for (const d of snap.docs) { const v = d.data(); if (v && v.q) ans[v.q] = v; }
+      paint();
+    }, () => { document.getElementById('dbmsg').hidden = false; });
+  } catch (e) { document.getElementById('dbmsg').hidden = false; }
+})();
+}
+</script>
+</body></html>

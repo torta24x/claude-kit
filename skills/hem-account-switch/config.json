@@ -1,0 +1,13 @@
+{
+  "dir": null,
+  "deskUrl": "http://127.0.0.1:4780",
+  "deskUser": "manager",
+  "deskSrc": "~/code/dev-ai-desk/src",
+  "kitDir": "~/code/claude-kit/skills/hem-account-switch",
+  "watchdogBin": "~/.local/bin/cc-watchdog",
+  "machine": "buildhost",
+  "usageMachine": null,
+  "usageWaitMs": 60000,
+  "resumeWaitsMs": [20000, 60000],
+  "loopbackTicket": "KIT-LOOPBACK"
+}

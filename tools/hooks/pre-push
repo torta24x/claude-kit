@@ -1,0 +1,21 @@
+#!/bin/bash
+# pre-push: run public-scan on the pushed commits only. A non-zero exit refuses the push.
+# Known remote tip: scan <remote_sha>..<local_sha>. New branch, or a remote tip this clone
+# does not have: scan <local_sha> --not --remotes (commits that no remote ref holds).
+# Full history (--all-refs) runs once, at publish, not here.
+top="$(git rev-parse --show-toplevel)" || exit 1
+zero="0000000000000000000000000000000000000000"
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ -z "$local_sha" ] && continue
+  [ "$local_sha" = "$zero" ] && continue
+  if [ "$remote_sha" != "$zero" ] && git -C "$top" cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    set -- "$remote_sha..$local_sha"
+  else
+    set -- "$local_sha" --not --remotes
+  fi
+  if ! (cd "$top" && "$top/tools/public-scan" --rev "$@"); then
+    echo "push refused by public-scan" >&2
+    exit 1
+  fi
+done
+exit 0

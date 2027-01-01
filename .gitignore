@@ -1,0 +1,9 @@
+SYNCED
+hooks/chain-flow
+*.bak*
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store
+overlay.env
+repos.txt

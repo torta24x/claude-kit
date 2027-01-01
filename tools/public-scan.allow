@@ -1,0 +1,7 @@
+# kind<TAB>path<TAB>line regex<TAB>reason. One row allows only the lines its regex matches.
+# Only soft kinds (ticket-id). A regex that matches an empty line is refused.
+ticket-id	skills/hem-account-switch/bin/limit-detect.mjs	^//\ T\-0248\ step\ 1\ \(Detect\):\ classify\ pane\ or\ agent\-result\ text\ as\ a\ usage\ limit,\ expiry,\ rate\ limit\ or\ other\ stop\.$	byte copy of the upstream limit detector; the copy check needs every byte
+ticket-id	skills/hem-account-switch/bin/limit-detect.mjs	^//\ cc\-watchdog\ STOP_RE,\ byte\ for\ byte\ \(cc\-watchdog\ line\ 14\)\.\ T\-0249:\ it\ sees\ "hit\ your\ Fable\ limit"\ \(was\ PLAN\ FINDING\ 1\)\.$	byte copy of the upstream limit detector; the copy check needs every byte
+ticket-id	skills/hem-account-switch/bin/limit-process.mjs	^//\ T\-0248\ steps\ 2\-5\ \(Tell,\ Save,\ Switch\ gate,\ Resume\ plan\):\ pure\ functions\ over\ the\ stop\ record\ \(PLAN\ 6\)\.$	byte copy of the upstream limit process; the copy check needs every byte
+ticket-id	tests/kit-sync/test_ksy_t10.sh	^\#\ Migration:\ a\ cron\ line\ with\ the\ old\ tag\ "\#\ kit\-sync\ T\-0411"\ is\ kept\ once\ by\ install,\ removed\ by\ uninstall\.$	migration case: the old cron tag must still be removed by uninstall
+ticket-id	tests/kit-sync/test_ksy_t10.sh	^printf\ '5\ 4\ \*\ \*\ \*\ echo\ other\\n23\ \*\ \*\ \*\ \*\ bash\ old/kit\-sync\.sh\ \#\ kit\-sync\ T\-0411\\n'\ >\ "\$CTFILE"$	migration case: the old cron tag must still be removed by uninstall

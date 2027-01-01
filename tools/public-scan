@@ -1,0 +1,463 @@
+#!/usr/bin/env python3
+"""public-scan: refuse private facts before a repo goes public.
+
+Usage:
+  public-scan [DIR]          scan a working tree (default: repo root)
+  public-scan --rev <rev>... scan the commits of a rev range: <sha> (all history behind it),
+                             <a>..<b>, or <sha> --not --remotes (a new branch)
+  public-scan --all-refs     scan every ref, every commit, every tag
+  --quiet                    print only the summary line
+
+Exit: 0 clean, 1 at least one hit, 2 cannot run (fail closed).
+The matched text is never printed. Private words come from the file in
+$OSS_PRIVATE_WORDS (default ~/.config/oss-private-words.txt): one regex per line.
+Python 3.8, standard library only.
+"""
+import collections
+import hashlib
+import json
+import os
+import urllib.parse
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+
+# ---- built-in rules (one kind each) ------------------------------------------------
+_PRIV = (r"(?<![\d.])(?:192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}"
+         r"|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(?![\d.])")
+_PUB = (r"(?<![\d.])(?!0\.|10\.|127\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.|255\."
+        r"|192\.0\.2\.|198\.51\.100\.|203\.0\.113\.|22[4-9]\.|23\d\.)"
+        r"(?:[1-9]\d?|1\d\d|2[0-4]\d|25[0-5])(?:\.(?:\d{1,2}|1\d\d|2[0-4]\d|25[0-5])){3}(?![\d.])")
+RULES = [
+    ("private-address", re.compile(_PRIV)),
+    ("home-path", re.compile(r"/home/([a-z][^\s/\\'\"`<>()\[\],;]*)")),
+    ("users-path", re.compile(r"/Users/([A-Za-z][^\s/\\'\"`<>()\[\],;]*)")),
+    ("e-mail", re.compile(r"[\w.+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")),
+    ("tunnel", re.compile(r"[\w-]+\.trycloudflare\.com")),
+    ("public-ip", re.compile(_PUB)),
+    ("link", re.compile(r"claude\.ai/(?:artifact|code/session)")),
+    ("ticket-id", re.compile(r"(?<![A-Za-z0-9])[Tt]-?\d{3,4}(?!\d)")),
+    ("owner-quote", re.compile(r"\bowner (?:\d{4}-)?\d\d?-\d\d?\b", re.I)),
+]
+MADE_NAMES = set("user me you someone somebody alice bob ann owner test demo x nobody "
+                 "runner name dev".split())
+MADE_MAIL = re.compile(r"example|\.test$|\.invalid$|\.local$|localhost")
+KEEP_MAIL = ("git@github.com", "git@gitlab.com", "noreply@anthropic.com", "noreply@github.com")
+NOREPLY_HOSTS = ("users.noreply.github.com",)
+BIN_EXT = set("png jpg jpeg gif webp bmp ico tif tiff heic pdf zip tar gz tgz bz2 xz 7z rar".split())
+SOFT_KINDS = ("ticket-id",)
+ALLOW_FILE = "tools/public-scan.allow"
+# names of the published skill folders: they stay readable, so word rules skip them
+SAFE_NAMES = re.compile(r"hem-(?:account-switch|fable-chain|github-ci|parallel-release|portfolio|slice-pr)\b")
+
+
+def made_up_mail(addr):
+    low = addr.lower()
+    if low in KEEP_MAIL:
+        return True
+    local, _, dom = low.rpartition("@")
+    return dom in NOREPLY_HOSTS or bool(MADE_MAIL.search(dom))
+
+
+def git_unquote(p):
+    """Undo git C-style path quoting ("b/\\303\\251.txt" -> b/é.txt)."""
+    if not (len(p) >= 2 and p[0] == '"' and p[-1] == '"'):
+        return p
+    out = bytearray()
+    i, body = 0, p[1:-1]
+    esc = {"n": 10, "t": 9, '"': 34, "\\": 92, "a": 7, "b": 8, "f": 12, "r": 13, "v": 11}
+    while i < len(body):
+        c = body[i]
+        if c == "\\" and i + 1 < len(body):
+            n = body[i + 1]
+            if n in "0123" and re.fullmatch(r"[0-7]{3}", body[i + 1:i + 4]):
+                out.append(int(body[i + 1:i + 4], 8))
+                i += 4
+                continue
+            out.append(esc.get(n, ord(n)))
+            i += 2
+            continue
+        out += c.encode("utf-8")
+        i += 1
+    return out.decode("utf-8", "replace")
+
+
+class Scan:
+    def __init__(self):
+        self.hits = []          # (kind, label)
+        self.files = set()
+        self.gitleaks = 0
+        self.words = []         # (lineno, compiled, literal-or-None)
+        self.allow = {}         # path -> list of (kind, line regex)
+        self.images = {}        # path -> set of sha256
+        self.cwd = None
+
+    # -- config -------------------------------------------------------------------
+    def load_words(self):
+        path = os.environ.get("OSS_PRIVATE_WORDS") or os.path.expanduser("~/.config/oss-private-words.txt")
+        try:
+            raw = open(path, encoding="utf-8", errors="replace").read().split("\n")
+        except OSError:
+            die("private words list missing")
+        for n, line in enumerate(raw, 1):
+            s = line.strip()
+            if not s or s.startswith("#"):
+                continue
+            try:
+                rx = re.compile(s, re.I)
+            except re.error:
+                die("private words list has a bad line")
+            lit = re.sub(r"\\b", "", s)
+            lit = re.sub(r"\\([.\-_])", r"\1", lit)
+            norm = None
+            if re.fullmatch(r"[A-Za-z0-9 ._\-]+", lit):
+                norm = re.sub(r"[\s._\-]", "", lit).lower()
+                if len(norm) < 6:
+                    norm = None
+            self.words.append((n, rx, norm))
+        if not self.words:
+            die("private words list missing")
+
+    def load_aux(self, read):
+        """read(relpath) -> text or None; loads allow list and image list."""
+        t = read(ALLOW_FILE)
+        for line in (t or "").split("\n"):
+            # kind <TAB> path <TAB> line regex <TAB> reason; one row allows matching lines only
+            p = line.split("\t")
+            if len(p) < 4 or p[0] not in SOFT_KINDS or not p[1].strip() or not p[3].strip():
+                continue
+            try:
+                rx = re.compile(p[2])
+            except re.error:
+                continue
+            if not p[2] or rx.search(""):
+                continue            # a row that matches an empty line would allow the whole file
+            self.allow.setdefault(p[1].strip(), []).append((p[0], rx))
+            # a valid row names its own ticket id: that row (only) is allowed in the allow file
+            self.allow.setdefault(ALLOW_FILE, []).append((p[0], re.compile("^" + re.escape(line) + "$")))
+        t = read("tools/public-scan.images")
+        for line in (t or "").split("\n"):
+            p = re.split(r"\s{2,}", line.strip())
+            if len(p) >= 3 and re.fullmatch(r"[0-9a-f]{64}", p[0]):
+                self.images.setdefault(p[1], set()).add(p[0])
+
+    # -- recording ----------------------------------------------------------------
+    def hit(self, kind, label, path=None, line=None):
+        base = kind.split(":")[0]
+        if path is not None and line is not None and base in SOFT_KINDS:
+            for k, rx in self.allow.get(path, ()):
+                if k == base and rx.search(line):
+                    return
+        self.hits.append((kind, label))
+
+    def check_line(self, line, label, path=None):
+        forms = [line]
+        if "%" in line:
+            plain = urllib.parse.unquote(line)
+            if plain != line:
+                forms.append(plain)
+        for kind, rx in RULES:
+            found = False
+            for form in forms:
+                for m in rx.finditer(form):
+                    if kind == "home-path" or kind == "users-path":
+                        if m.group(1).lower().rstrip(".:") in MADE_NAMES:
+                            continue
+                    elif kind == "e-mail" and made_up_mail(m.group(0)):
+                        continue
+                    found = True
+                    break
+                if found:
+                    break
+            if found:
+                self.hit(kind, label, path, line)
+        hit_words = set()
+        line = SAFE_NAMES.sub("skill", line)
+        for n, rx, _ in self.words:
+            if rx.search(line):
+                hit_words.add(n)
+        if self.words:
+            squashed = re.sub(r"[\s._\-]", "", line).lower()
+            if squashed != line.lower():
+                for n, rx, norm in self.words:
+                    if norm and n not in hit_words and norm in squashed:
+                        hit_words.add(n)
+        for n in sorted(hit_words):
+            self.hit("word:%d" % n, label, path, line)
+
+    def check_text(self, text, labeler, path=None):
+        for i, line in enumerate(text.split("\n"), 1):
+            if line:
+                self.check_line(line, labeler(i), path)
+
+    # -- tree ---------------------------------------------------------------------
+    def tree_files(self, d):
+        out = []
+        if os.path.isdir(os.path.join(d, ".git")):
+            for extra in ([], ["--others", "--exclude-standard"]):
+                r = subprocess.run(["git", "-C", d, "ls-files", "-z"] + extra,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                if r.returncode != 0:
+                    die("git ls-files failed")
+                for b in r.stdout.split(b"\0"):
+                    if b:
+                        out.append(os.fsdecode(b))
+            return sorted(set(out))
+        for base, dirs, files in os.walk(d):
+            dirs[:] = [x for x in dirs if x != ".git"]
+            for f in files:
+                out.append(os.path.relpath(os.path.join(base, f), d))
+        return sorted(out)
+
+    def scan_blob(self, rel, data, label_prefix=""):
+        self.files.add(rel)
+        base = os.path.basename(rel)
+        if base in (".gitleaks.toml", ".gitleaksignore"):
+            self.hit("gitleaks-config", "%s%s:1" % (label_prefix, rel))
+        ext = base.rsplit(".", 1)[-1].lower() if "." in base else ""
+        if b"\0" in data or ext in BIN_EXT:
+            if hashlib.sha256(data).hexdigest() not in self.images.get(rel, ()):
+                self.hit("binary", "%s%s:1" % (label_prefix, rel))
+            return
+        self.check_line(rel, "%s%s:0" % (label_prefix, rel))
+        text = data.decode("utf-8", "replace")
+        self.check_text(text, lambda i: "%s%s:%d" % (label_prefix, rel, i), rel)
+
+    def scan_tree(self, d):
+        def read(rel):
+            try:
+                return open(os.path.join(d, rel), encoding="utf-8", errors="replace").read()
+            except OSError:
+                return None
+        self.load_aux(read)
+        listed = []
+        for rel in self.tree_files(d):
+            p = os.path.join(d, rel)
+            if not os.path.isfile(p) or os.path.islink(p):
+                continue
+            listed.append(rel)
+            self.scan_blob(rel, open(p, "rb").read())
+        # gitleaks reads a copy of the listed files only, so git-ignored files are never read
+        stage = tempfile.mkdtemp(prefix="pscan-tree-")
+        try:
+            for rel in listed:
+                dst = os.path.join(stage, rel)
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.copyfile(os.path.join(d, rel), dst)
+            self.run_gitleaks(["dir", stage], stage, strip=stage)
+        finally:
+            shutil.rmtree(stage, ignore_errors=True)
+
+    # -- gitleaks -----------------------------------------------------------------
+    def run_gitleaks(self, sub, target, opts=None, strip=None):
+        gl = os.environ.get("GITLEAKS") or shutil.which("gitleaks") or os.path.expanduser("~/.local/bin/gitleaks")
+        if not (gl and os.path.exists(gl)):
+            die("gitleaks missing")
+        tmp = tempfile.mkdtemp(prefix="pscan-")
+        rep = os.path.join(tmp, "r.json")
+        try:
+            cmd = [gl] + sub + ["--redact", "--no-banner", "--ignore-gitleaks-allow",
+                                "-f", "json", "-r", rep, "--exit-code", "1"]
+            if opts:
+                cmd += opts
+            r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=self.cwd)
+            if r.returncode not in (0, 1) or not os.path.exists(rep):
+                die("gitleaks did not run")
+            try:
+                found = json.load(open(rep))
+                if found is None:
+                    found = []
+                assert isinstance(found, list)
+            except Exception:
+                die("gitleaks report unreadable")
+            for f in found:
+                c = (f.get("Commit") or "")[:7]
+                fn = f.get("File", "?")
+                if strip and fn.startswith(strip.rstrip("/") + "/"):
+                    fn = fn[len(strip.rstrip("/")) + 1:]
+                lab = "%s%s:%s" % (c + ":" if c else "", fn, f.get("StartLine", 0))
+                self.gitleaks += 1
+                self.hits.append(("gitleaks:%s" % f.get("RuleID", "?"), lab))
+            if r.returncode == 1 and not found:
+                die("gitleaks reported leaks but the report is empty")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    # -- history ------------------------------------------------------------------
+    def git(self, *args, **kw):
+        r = subprocess.run(["git", "-c", "core.quotePath=false"] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=self.cwd)
+        if r.returncode != 0 and not kw.get("soft"):
+            die("git failed")
+        return r
+
+    def scan_history(self, revs, all_refs):
+        tip = "HEAD"
+        if not all_refs and revs:
+            tip = revs[0].split("..")[-1].lstrip(".") or "HEAD"
+
+        def read(rel):
+            r = self.git("show", "%s:%s" % (tip, rel), soft=True)
+            return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else None
+        self.load_aux(read)
+        # commit metadata: author and committer mail and name, message
+        r = self.git("log", "--format=%H%x00%ae%x00%ce%x00%an%x00%cn%x00%B%x01", *revs)
+        for rec in r.stdout.decode("utf-8", "replace").split("\x01"):
+            rec = rec.strip("\n")
+            if not rec:
+                continue
+            p = rec.split("\0")
+            if len(p) < 6:
+                continue
+            sha7 = p[0][:7]
+            self.files.add(sha7)
+            if not made_up_mail(p[1]):
+                self.hit("author-email", sha7 + ":author")
+            if not made_up_mail(p[2]):
+                self.hit("committer-email", sha7 + ":committer")
+            self.check_text(p[3] + "\n" + p[4], lambda i, s=sha7: "%s:name" % s)
+            self.check_text("\0".join(p[5:]), lambda i, s=sha7: "%s:message" % s)
+        # added lines of every diff; one header state per "diff --git" block
+        r = self.git("log", "-p", "-m", "-U0", "--no-color", "--no-renames", "--no-ext-diff",
+                     "--format=@@C %H", *revs)
+        sha = path = None
+        lineno = 0
+        in_header = False
+        for raw in r.stdout.decode("utf-8", "replace").split("\n"):
+            if raw.startswith("@@C "):
+                sha, path, in_header = raw[4:11], None, False
+                continue
+            if raw.startswith("diff --git "):
+                path, in_header = None, True
+                continue
+            if in_header:
+                if raw.startswith("+++ "):
+                    p = git_unquote(raw[4:])
+                    path = p[2:] if p.startswith("b/") else None
+                    if path:
+                        self.files.add(path)
+                elif raw.startswith("@@ "):
+                    m = re.search(r"\+(\d+)", raw)
+                    lineno = int(m.group(1)) if m else 0
+                    in_header = False
+                continue
+            if raw.startswith("@@ "):
+                m = re.search(r"\+(\d+)", raw)
+                lineno = int(m.group(1)) if m else 0
+                continue
+            if raw.startswith("+") and path:
+                self.check_line(raw[1:], "%s:%s:%d" % (sha, path, lineno), path)
+                lineno += 1
+        # names and binaries of every changed path in the range (added then deleted included)
+        r = self.git("log", "--numstat", "-m", "--no-renames", "--format=@@C %H", *revs)
+        sha = None
+        names = set()
+        for raw in r.stdout.decode("utf-8", "replace").split("\n"):
+            if raw.startswith("@@C "):
+                sha = raw[4:].strip()
+                continue
+            p = raw.split("\t", 2)
+            if len(p) != 3 or not sha:
+                continue
+            rel = git_unquote(p[2])
+            if rel not in names:
+                names.add(rel)
+                self.check_line(rel, "%s:%s:0" % (sha[:7], rel))
+            ext = rel.rsplit(".", 1)[-1].lower() if "." in rel.rsplit("/", 1)[-1] else ""
+            if (p[0], p[1]) == ("-", "-") or ext in BIN_EXT:
+                b = self.git("rev-parse", "--verify", "-q", "%s:%s" % (sha, rel), soft=True)
+                blob = b.stdout.decode().strip()
+                if b.returncode != 0 or not blob:
+                    continue        # deleted here: the commit that added it was checked
+                self.files.add(rel)
+                data = self.git("cat-file", "blob", blob).stdout
+                if hashlib.sha256(data).hexdigest() not in self.images.get(rel, ()):
+                    self.hit("binary", "%s:%s:1" % (sha[:7], rel))
+        # binary files in the tip tree of each ref
+        tips = [tip]
+        if all_refs:
+            rr = self.git("for-each-ref", "--format=%(objectname)", soft=True)
+            tips = sorted(set(rr.stdout.decode().split())) or [tip]
+        seen = set()
+        for t in tips:
+            lt = self.git("ls-tree", "-r", "-z", t + "^{tree}", soft=True)
+            for ent in lt.stdout.split(b"\0"):
+                if not ent:
+                    continue
+                meta, _, name = ent.partition(b"\t")
+                blob = meta.split()[2].decode()
+                if blob in seen:
+                    continue
+                seen.add(blob)
+                data = self.git("cat-file", "blob", blob).stdout
+                rel = os.fsdecode(name)
+                ext = rel.rsplit(".", 1)[-1].lower() if "." in rel else ""
+                if b"\0" in data or ext in BIN_EXT:
+                    self.files.add(rel)
+                    if hashlib.sha256(data).hexdigest() not in self.images.get(rel, ()):
+                        self.hit("binary", "%s:%s:1" % (t[:7], rel))
+        # annotated tags
+        refs = self.git("for-each-ref", "--format=%(objecttype) %(refname)", soft=True)
+        for line in refs.stdout.decode("utf-8", "replace").split("\n"):
+            if line.startswith("tag refs/tags/") and all_refs:
+                self.scan_tag(line[len("tag refs/tags/"):])
+        if not all_refs and revs:
+            t = self.git("cat-file", "-t", tip, soft=True).stdout.decode().strip()
+            if t == "tag":
+                body = self.git("cat-file", "tag", tip).stdout.decode("utf-8", "replace")
+                self.check_text(body, lambda i: "tag:%s" % tip[:7])
+
+    def scan_tag(self, name):
+        body = self.git("cat-file", "tag", "refs/tags/" + name).stdout.decode("utf-8", "replace")
+        self.check_text(body, lambda i: "tag:%s" % name)
+
+    def gitleaks_history(self, revs, all_refs):
+        opts = ["--log-opts", "--all" if all_refs else " ".join(revs)]
+        self.run_gitleaks(["git", self.cwd or "."], self.cwd, opts)
+
+
+def die(msg):
+    sys.stderr.write("public-scan: %s\n" % msg)
+    sys.exit(2)
+
+
+def main(argv):
+    quiet = "--quiet" in argv
+    args = [a for a in argv if a != "--quiet"]
+    s = Scan()
+    s.load_words()
+    if args and args[0] in ("--rev", "--all-refs"):
+        s.cwd = os.getcwd()
+        if args[0] == "--rev":
+            if len(args) < 2:
+                die("--rev needs a sha")
+            revs = args[1:]
+            if any(not re.fullmatch(r"[\w./^~@{}-]+", a) for a in revs) or revs[0].startswith("-"):
+                die("--rev: bad rev")
+            all_refs = False
+        else:
+            revs = ["--all"]
+            all_refs = True
+        s.scan_history(revs, all_refs)
+        s.gitleaks_history(revs, all_refs)
+    else:
+        d = os.path.abspath(args[0] if args else ROOT)
+        if not os.path.isdir(d):
+            die("not a folder")
+        s.scan_tree(d)
+    kinds = collections.Counter(k.split(":")[0] for k, _ in s.hits)
+    if not quiet:
+        for k, lab in s.hits:
+            print("HIT %s %s" % (k, lab))
+    print("SCAN hits=%d gitleaks=%d files=%d kinds=%s" % (
+        len(s.hits), s.gitleaks, len(s.files),
+        ",".join("%s:%d" % kv for kv in sorted(kinds.items())) or "-"))
+    return 1 if s.hits else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* house design system v2.7 tokens, portfolio layout (rail timeline, centred body, grid page). Text: ASD-STE100. */
+:root{color-scheme:dark;--pg:light-dark(#fbfcfd,#101418);--gmaj:light-dark(rgba(31,35,40,.06),rgba(230,235,241,.04));--gmin:light-dark(rgba(31,35,40,.03),rgba(230,235,241,.02));--grid:linear-gradient(to right,var(--gmaj) 1px,transparent 1px) 0 0/40px 40px,linear-gradient(to bottom,var(--gmaj) 1px,transparent 1px) 0 0/40px 40px,linear-gradient(to right,var(--gmin) 1px,transparent 1px) 0 0/8px 8px,linear-gradient(to bottom,var(--gmin) 1px,transparent 1px) 0 0/8px 8px;--bg:light-dark(#fff,#101418);--s1:light-dark(#f6f8fa,#161b21);--s2:light-dark(#eef2f6,#1c232b);--ink:light-dark(#1f2328,#e6ebf1);--mut:light-dark(#59636e,#9aa4ae);--line:light-dark(#d8dee4,#2b333c);--br:light-dark(#0969dd,#4d9dff);--brs:light-dark(#ddeafd,#132840);--ok:light-dark(#1a7f37,#3fb950);--warn:light-dark(#9a6700,#d29922);--crit:light-dark(#cf222e,#f85149);--star:#f5c400}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+code,.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12.5px}
+.bar{position:sticky;top:0;z-index:9;height:44px;display:flex;align-items:center;gap:16px;padding:0 20px;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar b{font-size:14px;font-weight:600}.bar .st{font-size:13px;color:var(--mut)}
+.meter{width:160px;height:6px;background:var(--s2);border-radius:4px;overflow:hidden}.meter i{display:block;height:100%;width:0;background:var(--br);transition:width .2s}
+.bar button{margin-left:auto;font:500 13px "IBM Plex Sans",sans-serif;border:1px solid var(--br);background:var(--br);color:#fff;border-radius:6px;padding:6px 12px;cursor:pointer}
+section{scroll-margin-top:56px;margin:0 0 64px}
+h1{font-size:18px;font-weight:600;margin:0 0 4px}h2{font-size:16px;font-weight:600;margin:0 0 16px;display:flex;gap:8px;align-items:baseline}h2 small{font-size:12px;color:var(--mut);font-weight:400}
+h3{font-size:14px;font-weight:600;margin:16px 0 6px}
+.lede{color:var(--mut);margin:0 0 16px;font-size:13px}
+ul{margin:4px 0 8px;padding-left:20px}li{margin:2px 0}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0}th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}th{background:var(--s2);font-weight:600;font-size:12px}
+td.n{font-variant-numeric:tabular-nums}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:24px 0 0}
+.over{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:24px 0 0}.over a{border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--s1);color:var(--ink);text-decoration:none;font-weight:500}.over a:hover{border-color:var(--br)}.over i{color:var(--mut);font-style:normal}
+.card{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--s1);cursor:pointer;text-decoration:none;color:var(--ink)}
+.card b{display:block;font-size:18px;font-weight:600}.card span{font-size:12px;color:var(--mut)}
+.card:hover{border-color:var(--br)}
+.flowwrap{display:grid;grid-template-columns:1fr 320px;gap:32px;align-items:start}
+svg.flow{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:var(--s1)}
+.node rect{fill:var(--bg);stroke:var(--line);stroke-width:1.5;rx:8}
+.node.user rect{stroke:#8250df}.node.agent rect{stroke:#d9731a}.node.desk rect{stroke:var(--br)}
+.node{cursor:pointer}.node:hover rect,.node.on rect{stroke-width:3}
+.node text{fill:var(--ink);font:600 13px "IBM Plex Sans",sans-serif}.node text.s{font:400 11px "IBM Plex Sans",sans-serif;fill:var(--mut)}
+.node text.k{font:600 11px "IBM Plex Mono",monospace;fill:var(--mut)}
+.edge{fill:none;stroke:var(--mut);stroke-width:1.5;stroke-dasharray:5 4}
+.dot{fill:var(--br)}
+.leg{display:flex;gap:16px;font-size:12px;color:var(--mut);margin:6px 0 0}.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;border:2px solid;margin-right:4px;vertical-align:-1px}
+.detail{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--bg);position:sticky;top:56px}
+.detail h3{margin:0 0 4px}.detail .who{font-size:12px;color:var(--mut);margin:0 0 8px}
+.detail pre{background:var(--s2);border-radius:6px;padding:8px;overflow:auto;margin:6px 0;font-size:12px}
+.q{border:1px solid var(--line);border-radius:10px;padding:14px;margin:0 0 24px;background:var(--s1)}
+.q h3{margin:0 0 6px;font-size:14px}.tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 8px;border-radius:10px;margin-right:6px;color:#fff}
+.p0{background:var(--crit)}.p1{background:var(--warn)}.p2{background:#59636e}
+.meta{font-size:13px;color:var(--mut);margin:2px 0}.meta b{color:var(--ink);font-weight:600}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin:10px 0}
+.opt{border:2px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer;background:var(--bg);display:flex;flex-direction:column;gap:6px}
+.opt.on{border-color:var(--br);background:var(--brs)}
+.opt .t{font-weight:600;display:flex;gap:8px;align-items:flex-start;font-size:13px}.opt input{margin-top:3px}
+.star{background:var(--star);color:#1f2328;font-size:11px;font-weight:600;border-radius:4px;padding:0 6px;white-space:nowrap}
+.mock{border:1px solid var(--line);border-radius:6px;font-size:12px;padding:6px 8px;background:var(--s1);line-height:1.45;font-family:"IBM Plex Mono",monospace}
+.rec{font-size:13px;margin:4px 0 8px}.rec b{background:var(--star);color:#1f2328;padding:0 4px;border-radius:3px}
+textarea{width:100%;font:13px "IBM Plex Sans",sans-serif;border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:var(--bg);color:var(--ink);min-height:36px}
+.row{display:flex;gap:8px;align-items:center;margin-top:8px}
+.row button{font:500 13px "IBM Plex Sans",sans-serif;border-radius:6px;padding:6px 12px;cursor:pointer;border:1px solid var(--br);background:var(--br);color:#fff}
+.row button.ghost{background:transparent;color:var(--br)}
+.done{color:var(--ok);font-weight:600;font-size:13px}
+.hideAns .q.ans{display:none}
+.note{background:var(--brs);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:13px}
+.pill{display:inline-block;font-size:11px;font-weight:600;border-radius:10px;padding:0 8px;border:1px solid var(--line)}
+.pill.ok{color:var(--ok);border-color:var(--ok)}.pill.warn{color:var(--warn);border-color:var(--warn)}.pill.crit{color:var(--crit);border-color:var(--crit)}
+:focus-visible{outline:2px solid var(--br);outline-offset:2px}
+@media(max-width:900px){.flowwrap{grid-template-columns:1fr}.cards{grid-template-columns:1fr 1fr}.wrap{padding:16px}}
+@media(prefers-reduced-motion:reduce){.dot{display:none}}
+:root[data-theme=light]{color-scheme:light}
+body{background:var(--grid),var(--pg)}
+.bar{background:color-mix(in srgb,var(--pg) 92%,transparent);backdrop-filter:blur(6px)}
+#doneBtn{margin-left:8px;background:var(--ok);border-color:var(--ok)}
+@media(max-width:700px){.bar{height:auto}.bar .bin{flex-wrap:wrap;gap:8px;padding-block:8px}.bar button{margin-left:0}}
+.bar .th{margin-left:8px;border:1px solid var(--line);background:transparent;color:var(--ink)}
+.wrap{max-width:1240px;margin:0 auto;padding:24px 32px 96px}
+.rail{display:none}
+@media(min-width:1100px){body{padding-left:232px}.rail{display:flex;flex-direction:column;position:fixed;left:0;top:44px;bottom:0;width:232px;padding:22px 14px 18px 20px;z-index:8;overflow-y:auto}}
+@media(min-width:1740px){body{padding-left:0}.wrap{margin-left:calc((100vw - 1240px)/2 + 116px);margin-right:auto}.rail{left:calc((100vw - 1240px)/2 - 116px)}}
+.rail .rt{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.1em;color:var(--br);margin:0 0 4px}.rail .rn{font-size:15px;font-weight:600;margin:0 0 16px}
+.rail ol{list-style:none;margin:0;padding:0;position:relative;display:grid;gap:2px}
+.rail ol::before{content:"";position:absolute;left:11px;top:6px;bottom:6px;width:2px;background:var(--line)}
+.rail .fill{position:absolute;left:11px;top:6px;width:2px;background:var(--br);height:0;transition:height .2s}
+.rail a{display:grid;grid-template-columns:24px 1fr;gap:8px;align-items:center;padding:6px 6px 6px 0;color:var(--mut);text-decoration:none;font-size:14px;line-height:1.25;position:relative}
+.rail a i{font-style:normal;width:24px;height:24px;display:grid;place-items:center;font-size:11px;font-weight:600;border:2px solid var(--line);background:var(--pg);border-radius:50%;font-variant-numeric:tabular-nums;z-index:1}
+.rail a:hover{color:var(--ink)}.rail a.done i{border-color:var(--br);color:var(--br)}.rail a.on{color:var(--ink);font-weight:600}.rail a.on i{background:var(--br);border-color:var(--br);color:#fff}
+.rail .rp{margin-top:auto;padding-top:14px;font-size:12px;color:var(--mut)}
+@media(prefers-reduced-motion:reduce){.rail .fill{transition:none}}
+
+/* top bar: same column as rail + body */
+.bar{padding:0}
+.bar .bin{display:flex;align-items:center;gap:16px;height:100%;width:100%;padding:0 20px}
+@media(min-width:1100px){.bar .bin{padding-left:252px}}
+@media(min-width:1740px){.bar .bin{width:1472px;margin:0 auto;padding:0}}
+/* motion; all off under reduced motion */
+.rv{opacity:0;transform:translateY(14px);transition:opacity .5s ease,transform .5s ease}
+.rv.in{opacity:1;transform:none}
+.edge{animation:march 1.2s linear infinite}
+@keyframes march{to{stroke-dashoffset:-18}}
+.node.hit rect{animation:hit .9s ease}
+@keyframes hit{0%{stroke-width:1.5}30%{stroke-width:5}100%{stroke-width:1.5}}
+.over a.lit{border-color:var(--br);background:var(--brs);transition:background .3s,border-color .3s}
+.card{transition:transform .15s ease,border-color .15s ease}.card:hover{transform:translateY(-2px)}
+.opt{transition:border-color .15s ease,background .15s ease}
+tbody tr{transition:background .15s}tbody tr:hover{background:var(--s1)}
+@media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}.edge,.node.hit rect{animation:none}.card:hover{transform:none}}
+
+/* body panel: small visible padding left and right */
+main#main{background:color-mix(in srgb,var(--pg) 70%,var(--s1));border:1px solid var(--line);border-radius:12px;padding:24px 24px 8px}
+.wrap{padding-bottom:72px}
+/* bottom status bar: same centred column as the top bar */
+.foot{position:fixed;left:0;right:0;bottom:0;z-index:9;height:32px;background:color-mix(in srgb,var(--pg) 92%,transparent);backdrop-filter:blur(6px);border-top:1px solid var(--line);font-size:12px;color:var(--mut)}
+.foot .fin{display:flex;align-items:center;gap:20px;height:100%;padding:0 20px}
+@media(min-width:1100px){.foot .fin{padding-left:252px}}
+@media(min-width:1740px){.foot .fin{width:1472px;margin:0 auto;padding:0}}
+.foot b{color:var(--ink);font-weight:600}.foot .sp{margin-left:auto}
+.foot .dotok{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}
+.foot .dotno{background:var(--warn)}
+.rail{bottom:32px}.rail .rp{display:none}
+</style></head><body>
+<div class="bar"><div class="bin"><b>__TITLE__</b><span class="st" id="cnt">Decisions: 0 of 0 answered</span><div class="meter"><i id="mtr"></i></div><label class="st"><input type="checkbox" id="onlyOpen" checked> Only open</label><button id="allRec" type="button">Confirm ★ for all open</button><button class="th" id="th" type="button" aria-label="Day or night">Day</button><button id="doneBtn" type="button" aria-live="polite">Done</button></div></div>
+<aside class="rail" aria-label="Sections"><p class="rt">__KIND__</p><p class="rn">__PROJECT__</p><ol id="railList"><span class="fill" id="railFill"></span></ol><p class="rp" id="railPos"></p></aside>
+<div class="wrap">
+<main id="main" class="hideAns">
+<!-- Edit only the sections and the data arrays (SECS, STEPS, Q). Rules: ~/.claude/artifact-pages.md -->
+<section id="purpose">
+<h1>__TITLE__</h1>
+<p class="lede">__ONE_LINE_STATUS__ Date: __DATE__.</p>
+<h2>Purpose <small>3 points</small></h2>
+<ul>
+<li>__WHAT_IT_IS__ (one sentence, 25 words maximum).</li>
+<li>__WHY_IT_MATTERS__ <a href="__SOURCE_URL__" target="_blank" rel="noopener">source inline</a>.</li>
+<li>This page shows __WHAT_THE_PAGE_SHOWS__.</li>
+</ul>
+<div class="over" aria-label="Big picture"><a href="#flow">Input</a><i>→</i><a href="#flow">Process</a><i>→</i><a href="#flow">Output</a><i>→</i><a href="#flow">User</a></div>
+<div class="cards">
+<a class="card" href="#parts"><b>3</b><span>parts</span></a>
+<a class="card" href="#flow"><b>4</b><span>steps</span></a>
+<a class="card" href="#parts"><b>12</b><span>key number</span></a>
+<a class="card" href="#decide"><b id="cardq">1</b><span>decisions open</span></a>
+</div>
+</section>
+
+<section id="parts">
+<h2>Parts <small>3 parts</small></h2>
+<table><thead><tr><th>#</th><th>Part</th><th>What it does</th><th>Who runs it</th></tr></thead><tbody>
+<tr><td>1</td><td><a href="#flow">Part A</a></td><td>Does X.</td><td>User</td></tr>
+<tr><td>2</td><td><a href="#flow">Part B</a></td><td>Does Y.</td><td>Agent</td></tr>
+<tr><td>3</td><td><a href="#flow">Part C</a></td><td>Does Z.</td><td>App</td></tr>
+</tbody></table>
+</section>
+
+<section id="flow">
+<h2>Flow <small>4 steps. Click a step to see its detail.</small></h2>
+<div class="flowwrap">
+<div>
+<svg class="flow" id="svg" viewBox="0 0 900 260" role="img" aria-label="Flow: 4 steps">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor" style="color:var(--mut)"/></marker></defs>
+<g id="edges"></g><g id="nodes"></g><circle class="dot" id="dot" r="6"/>
+</svg>
+<div class="leg"><span><i style="border-color:#8250df"></i>User</span><span><i style="border-color:#d9731a"></i>Agent</span><span><i style="border-color:var(--br)"></i>App</span><span>Dashed line: order of steps</span></div>
+</div>
+<div class="detail" id="det" aria-live="polite"></div>
+</div>
+</section>
+
+<section id="steps">
+<h2>Step table <small>4 steps</small></h2>
+<table><thead><tr><th>#</th><th>Step</th><th>Who</th><th>Action</th><th>Output</th></tr></thead><tbody id="steptab"></tbody></table>
+</section>
+
+<section id="decide">
+<h2>Decisions <small><span id="decsum">1 question</span>. ★ is preselected. Each card has "(s) Skip".</small></h2>
+<p id="dbmsg" class="note" hidden>This view cannot save answers. Reply in chat, for example "Q1 a".</p>
+<div id="qs"></div>
+<h3>Decided</h3>
+<p id="alldone" class="note" hidden>All answered. Say "answered" in chat.</p>
+<table><thead><tr><th>Q</th><th>Choice</th><th>Comment</th><th>When</th></tr></thead><tbody id="dec"></tbody></table>
+</section>
+</main></div>
+<div class="foot" role="status"><div class="fin"><span>Section <b id="fSec">1 of 1</b></span><span>Decisions <b id="fDec">0 of 0</b></span><span id="fSave"><i class="dotok dotno" id="fDot"></i><span id="fSaveT">Answers: not saved yet</span></span><span class="sp">Updated <b id="fUpd"></b></span><span>Text: ASD-STE100</span></div></div>
+<script>
+{
+const STEPS = [
+ {id:1,t:'Step one',s:'short label',who:'user',x:20,y:40,act:'Do the first action.',cmd:'command or click',out:'What it makes'},
+ {id:2,t:'Step two',s:'short label',who:'agent',x:240,y:40,act:'Do the second action.',cmd:'command',out:'What it makes'},
+ {id:3,t:'Step three',s:'short label',who:'desk',x:460,y:40,act:'Do the third action.',cmd:'command',out:'What it makes'},
+ {id:4,t:'Step four',s:'repeat',who:'user',x:680,y:40,act:'Do the last action. Then repeat from step 2.',cmd:'command',out:'What it makes',loopTo:2,loopLabel:'Repeat: back to step 2'}
+];
+const W=200,H=64;
+const C = s => ({x:s.x+W/2,y:s.y+H/2});
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nodes = document.getElementById('nodes'), edges = document.getElementById('edges');
+const paths = [];
+for (let i=0;i<STEPS.length;i++){
+  const a=STEPS[i], b=STEPS[(i+1)%STEPS.length];
+  let d;
+  if (a.y===b.y && b.x>a.x) d=`M${a.x+W} ${a.y+H/2} L${b.x} ${b.y+H/2}`;
+  else if (a.y===b.y) d=`M${a.x} ${a.y+H/2} L${b.x+W} ${b.y+H/2}`;
+  else if (b.y>a.y) d=`M${a.x+W/2} ${a.y+H} L${b.x+W/2} ${b.y}`;
+  else d=`M${a.x+W/2} ${a.y} C${a.x+W/2} ${a.y-60}, ${b.x+W/2} ${b.y+H+60}, ${b.x+W/2} ${b.y+H}`;
+  paths.push(d);
+}
+// loop back from 8 to 4 (repeat each day) instead of 8 to 1
+const LAST = STEPS.length - 1, BACK = STEPS.find(x => x.id === STEPS[LAST].loopTo);
+if (BACK) { const A = STEPS[LAST], yb = Math.max(...STEPS.map(x => x.y)) + H + 56; paths[LAST] = `M${A.x+W/2} ${A.y+H} L${A.x+W/2} ${yb} ${BACK.y===A.y ? `L${BACK.x+W/2} ${yb} L${BACK.x+W/2} ${BACK.y+H}` : `L${BACK.x+W+10} ${yb} L${BACK.x+W+10} ${BACK.y+H/2} L${BACK.x+W} ${BACK.y+H/2}`}`; }
+edges.innerHTML = paths.map((d,i)=>`<path class="edge" d="${d}" marker-end="url(#ar)" id="e${i}"/>`).join('') + (BACK ? `<text x="${(STEPS[LAST].x+BACK.x+W)/2}" y="${Math.max(...STEPS.map(x => x.y))+H+74}" text-anchor="middle" style="font:400 11px 'IBM Plex Sans';fill:var(--mut)">${esc(STEPS[LAST].loopLabel||'Repeat')}</text>` : '');
+nodes.innerHTML = STEPS.map(s=>`<g class="node ${s.who}" data-id="${s.id}" tabindex="0" role="button" aria-label="Step ${s.id}: ${esc(s.t)}"><rect x="${s.x}" y="${s.y}" width="${W}" height="${H}"/><text class="k" x="${s.x+12}" y="${s.y+22}">${s.id}</text><text x="${s.x+30}" y="${s.y+26}">${esc(s.t)}</text><text class="s" x="${s.x+30}" y="${s.y+46}">${esc(s.s)}</text></g>`).join('');
+const WHO = {user:'User',agent:'Agent',desk:'App'};
+const det = document.getElementById('det');
+function pick(id){
+  const s = STEPS.find(x=>x.id==id);
+  for (const g of nodes.children) g.classList.toggle('on', g.dataset.id==id);
+  det.innerHTML = `<h3>Step ${s.id}: ${esc(s.t)}</h3><p class="who">${WHO[s.who]}</p><p>${esc(s.act)}</p><pre>${esc(s.cmd)}</pre><p class="meta"><b>Output:</b> ${esc(s.out)}</p>`;
+}
+nodes.addEventListener('click', e=>{const g=e.target.closest('.node'); if(g) pick(g.dataset.id);});
+nodes.addEventListener('keydown', e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest('.node')){e.preventDefault();pick(e.target.closest('.node').dataset.id);}});
+pick(1);
+document.getElementById('steptab').innerHTML = STEPS.map(s=>`<tr><td class="n">${s.id}</td><td>${esc(s.t)}</td><td>${WHO[s.who]}</td><td>${esc(s.act)}</td><td>${esc(s.out)}</td></tr>`).join('');
+// animation: a dot moves along each edge in order
+const dot = document.getElementById('dot');
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  let i=0,t0=performance.now();
+  const els = paths.map((_,k)=>document.getElementById('e'+k));
+  const frame = now => { const e=els[i], L=e.getTotalLength(), f=Math.min(1,(now-t0)/1400); const p=e.getPointAtLength(L*f); dot.setAttribute('cx',p.x); dot.setAttribute('cy',p.y); if(f>=1){window.__hit && window.__hit(i===LAST&&BACK?BACK.id:(i+1)%STEPS.length+1);i=(i+1)%els.length;t0=now;} requestAnimationFrame(frame); };
+  requestAnimationFrame(frame);
+}
+// rail: timeline like the portfolio page
+const SECS=[['purpose','Purpose'],['parts','Parts'],['flow','Flow'],['steps','Step table'],['decide','Decisions']];
+const ol=document.getElementById('railList'),fill=document.getElementById('railFill'),pos=document.getElementById('railPos');
+ol.insertAdjacentHTML('beforeend',SECS.map(([id,t],i)=>`<li><a href="#${id}"><i>${i+1}</i><span>${t}</span></a></li>`).join(''));
+const links=[...ol.querySelectorAll('a')];
+const spy=()=>{const y=innerHeight*.3;let cur=0;SECS.forEach(([id],i)=>{if(document.getElementById(id).getBoundingClientRect().top<=y)cur=i;});
+ if(innerHeight+scrollY>=document.documentElement.scrollHeight-4)cur=SECS.length-1;
+ links.forEach((a,i)=>{a.classList.toggle('on',i===cur);a.classList.toggle('done',i<cur);a.toggleAttribute('aria-current',i===cur);});
+ const a=links[cur];fill.style.height=(a.offsetTop+a.offsetHeight/2-6)+'px';pos.textContent=`Section ${cur+1} of ${SECS.length}`;};
+addEventListener('scroll',spy,{passive:true});addEventListener('resize',spy);spy();
+const th=document.getElementById('th');th.addEventListener('click',()=>{const d=document.documentElement;const light=d.dataset.theme!=='light';d.dataset.theme=light?'light':'dark';th.textContent=light?'Night':'Day';});
+
+// motion: reveal on scroll, count up, big-picture walk, node hit when the dot arrives
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (!RM) {
+  const blocks = document.querySelectorAll('main section > *');
+  blocks.forEach(b => b.classList.add('rv'));
+  const rio = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { e.target.classList.add('in'); rio.unobserve(e.target); } }, {rootMargin: '0px 0px -8% 0px'});
+  blocks.forEach(b => rio.observe(b));
+  for (const b of document.querySelectorAll('.card b')) {
+    const end = parseInt(b.textContent, 10); if (!end) continue; const t0 = performance.now();
+    const step = now => { const f = Math.min(1, (now - t0) / 900); b.textContent = Math.round(end * (1 - Math.pow(1 - f, 3))); if (f < 1) requestAnimationFrame(step); };
+    b.textContent = '0'; requestAnimationFrame(step);
+  }
+  const chips = [...document.querySelectorAll('.over a')]; let ci = 0;
+  setInterval(() => { chips.forEach((c, i) => c.classList.toggle('lit', i === ci)); ci = (ci + 1) % chips.length; }, 1100);
+}
+window.__hit = i => { if (RM) return; const g = nodes.querySelector(`.node[data-id="${i}"]`); if (!g) return; g.classList.remove('hit'); void g.getBBox(); g.classList.add('hit'); };
+// decisions (grill)
+const ROUND = 1;
+const PAGE = {session: '__SESSION__', ticket: 'T-n'}; // where this page came from: the tmux session name and the ticket
+const Q = [
+{id:'Q1',p:0,t:'Question title',mod:'Module or area',q:'The question, one sentence?',ex:'An example with real data.',rec:'a',why:'Why ★ is the pick, one sentence.',o:[
+{k:'a',t:'Option A',m:'How it will look with A'},
+{k:'b',t:'Option B',m:'How it will look with B'}]}
+];
+for (const x of Q) x.o.push({k:'s',t:'Skip this task for now',m:'Stays open. Asked again later.'});
+Q.sort((a,b)=>a.p-b.p);
+const ans = {}; let db = null;
+const qs = document.getElementById('qs');
+let html='', tier=-1;
+for (const q of Q) {
+  if (q.p!==tier){tier=q.p; html+=`<h3 class="tier" data-p="${tier}">P${tier} ${['release blockers','before release','small'][tier]}</h3>`;}
+  html+=`<div class="q" id="${q.id}"><h3><span class="tag p${q.p}">P${q.p}</span>${q.id}: ${esc(q.t)}</h3>
+  <p class="meta"><b>Module:</b> ${esc(q.mod)}</p><p class="meta"><b>Question:</b> ${esc(q.q)}</p><p class="meta"><b>Example:</b> ${esc(q.ex)}</p>
+  <div class="opts">${q.o.map(o=>`<label class="opt${o.k===q.rec?' on':''}"><span class="t"><input type="radio" name="${q.id}" value="${o.k}"${o.k===q.rec?' checked':''}><span>(${o.k}) ${esc(o.t)}</span>${o.k===q.rec?'<span class="star">★ rec</span>':''}</span><div class="mock">${esc(o.m).replace(/\n/g,'<br>')}</div></label>`).join('')}</div>
+  <p class="rec"><b>★ (${q.rec})</b> ${esc(q.why)}</p>
+  <textarea placeholder="Comment (optional)" aria-label="Comment for ${q.id}"></textarea>
+  <div class="row"><button type="button" class="cf">Confirm</button><button type="button" class="ghost ro" hidden>Reopen</button><span class="done" hidden></span></div></div>`;
+}
+qs.innerHTML = html;
+const card = id => document.getElementById(id);
+function sync(c){for(const l of c.querySelectorAll('.opt')) l.classList.toggle('on', l.querySelector('input').checked);}
+function paint(){
+  let a=0;
+  for (const q of Q){
+    const c=card(q.id), r=ans[q.id], on=!!(r&&r.answered); if(on)a++;
+    c.classList.toggle('ans',on); c.querySelector('.cf').hidden=on; c.querySelector('.ro').hidden=!on;
+    const d=c.querySelector('.done'); d.hidden=!on; d.textContent=on?`Answered: (${r.choice})`:'';
+    if(r&&r.choice&&!c.dataset.touched){const i=c.querySelector(`input[value="${r.choice}"]`); if(i){i.checked=true;sync(c);}}
+    if(r&&r.comment&&!c.dataset.touched) c.querySelector('textarea').value=r.comment;
+  }
+  for (const h of document.querySelectorAll('.tier')) h.hidden = document.getElementById('onlyOpen').checked && Q.filter(q=>q.p==h.dataset.p).every(q=>ans[q.id]?.answered);
+  const open=Q.length-a;
+  document.getElementById('cnt').textContent=`Decisions: ${a} of ${Q.length} answered, ${open} open`;
+  document.getElementById('mtr').style.width=(a/Q.length*100)+'%';
+  document.getElementById('cardq').textContent=open;
+  document.getElementById('decsum').textContent=`${Q.length} questions, ${open} open`;
+  document.getElementById('alldone').hidden=a<Q.length;
+  document.getElementById('dec').innerHTML = Q.filter(q=>ans[q.id]?.answered).map(q=>{const r=ans[q.id];return `<tr><td>${q.id}</td><td>(${esc(r.choice)}) ${esc(q.o.find(o=>o.k===r.choice)?.t)}</td><td>${esc(r.comment)}</td><td>${esc((r.at||'').slice(0,16).replace('T',' '))}</td></tr>`;}).join('') || '<tr><td colspan="4">Nothing answered yet.</td></tr>';
+}
+async function save(q,answered){
+  const c=card(q.id);
+  const rec={q:q.id,round:ROUND,choice:c.querySelector('input:checked')?.value||q.rec,rec:q.rec,comment:c.querySelector('textarea').value.trim(),answered,at:new Date().toISOString()};
+  ans[q.id]=rec; delete c.dataset.touched; paint(); doneAgain();
+  if(!db){document.getElementById('dbmsg').hidden=false;return;}
+  try{await track(db.doc('answers/'+q.id).set(rec));}catch(e){document.getElementById('dbmsg').hidden=false;}
+}
+qs.addEventListener('change',e=>{const c=e.target.closest('.q'); if(c){c.dataset.touched='1';sync(c);}});
+qs.addEventListener('input',e=>{const c=e.target.closest('.q'); if(c)c.dataset.touched='1';});
+qs.addEventListener('click',e=>{const c=e.target.closest('.q'); if(!c)return; const q=Q.find(x=>x.id===c.id);
+  if(e.target.classList.contains('cf'))save(q,true); if(e.target.classList.contains('ro'))save(q,false);});
+document.getElementById('onlyOpen').addEventListener('change',e=>{document.getElementById('main').classList.toggle('hideAns',e.target.checked);paint();});
+document.getElementById('allRec').addEventListener('click',async()=>{for(const q of Q) if(!ans[q.id]?.answered) await save(q,true);});
+// done: the Done button (one click wakes the session that made the page). Keep this block the same on all question pages.
+// Publish with capabilities {db: {}, comments: {}}. PAGE = the tmux session and the ticket this page came from: the page maker sets both.
+const doneBtn = document.getElementById('doneBtn'), saving = new Set(); doneBtn.dataset.session = PAGE.session;
+const track = p => { saving.add(p); const off = () => saving.delete(p); p.then(off, off); return p; };
+const doneAgain = () => { if (!doneBtn.disabled) doneBtn.textContent = 'Done'; }; // an answer changed after Done
+doneBtn.addEventListener('click', async () => {
+  doneBtn.disabled = true; doneBtn.textContent = 'Sending'; let saved = false, sent = false;
+  await Promise.allSettled([...saving]);
+  await Promise.all([
+    (async () => { try { if (!db) return; await db.doc('meta/done').set({at: new Date().toISOString(), round: ROUND, session: PAGE.session, ticket: PAGE.ticket}); saved = true; } catch { /* said below */ } })(),
+    (async () => { try { const comments = window.claude ? await window.claude.use('comments') : null; if (!comments || await comments.canSendToClaude() !== 'available') return;
+      await comments.sendToClaude({anchor: await comments.anchorFor(doneBtn), text: `Owner pressed Done: answers saved in db collection answers, round ${ROUND}. Read them and continue.`}); sent = true; } catch { /* Com tells the session */ } })(),
+  ]);
+  doneBtn.textContent = sent ? `Sent to ${PAGE.session}` : saved ? `Saved; Com will tell ${PAGE.session}` : 'Not sent: write "answered" in the chat'; doneBtn.disabled = false;
+});
+paint();
+const t=setTimeout(()=>{if(!db)document.getElementById('dbmsg').hidden=false;},10000);
+(async()=>{try{
+  db = window.claude ? await window.claude.use('db') : null; clearTimeout(t);
+  if(!db){document.getElementById('dbmsg').hidden=false;return;}
+  db.collection('answers').where('round','==',ROUND).onSnapshot(snap=>{for(const d of snap.docs){const v=d.data(); if(v&&v.q) ans[v.q]=v;} paint();},()=>{document.getElementById('dbmsg').hidden=false;});
+}catch(e){document.getElementById('dbmsg').hidden=false;}})();
+}
+
+// bottom status bar
+(() => {
+  const fSec = document.getElementById('fSec'), fDec = document.getElementById('fDec'), fDot = document.getElementById('fDot'), fSaveT = document.getElementById('fSaveT');
+  document.getElementById('fUpd').textContent = new Date(document.lastModified).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'});
+  const tick = () => {
+    const rp = document.getElementById('railPos'); if (rp) fSec.textContent = rp.textContent.replace('Section ', '');
+    const c = document.getElementById('cnt'); const m = c && c.textContent.match(/(\d+) of (\d+)/); if (m) fDec.textContent = m[1] + ' of ' + m[2];
+    const off = !document.getElementById('dbmsg').hidden;
+    fDot.classList.toggle('dotno', off); fSaveT.textContent = off ? 'Answers: reply in chat (no save here)' : 'Answers: saved on this page';
+  };
+  addEventListener('scroll', tick, {passive: true}); setInterval(tick, 1000); tick();
+})();
+</script>
+<!-- gallery: every image opens in a gallery view (artifact-pages.md rule 11) -->
+<style>.lb{position:fixed;inset:0;z-index:60;background:rgba(10,12,16,.92);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px}.lb.on{display:flex}
+.lb img{max-width:94vw;max-height:82vh;border-radius:6px;box-shadow:0 8px 40px rgba(0,0,0,.6);background:#fff}.lb p{color:#e6ebf1;font:13px "IBM Plex Sans",sans-serif;margin:0}
+.lb button{position:absolute;border:1px solid #2b333c;background:#161b21;color:#e6ebf1;border-radius:6px;font:600 16px "IBM Plex Sans";padding:8px 14px;cursor:pointer}
+.lb .x{top:16px;right:16px}.lb .pv{left:16px;top:50%}.lb .nx{right:16px;top:50%}main img{cursor:zoom-in}</style>
+<div class="lb" id="lb" role="dialog" aria-label="Image gallery"><button class="x" type="button" aria-label="Close">Esc</button><button class="pv" type="button" aria-label="Previous">&#8592;</button><img alt=""><p></p><button class="nx" type="button" aria-label="Next">&#8594;</button></div>
+<script>(()=>{const lb=document.getElementById('lb'),im=lb.querySelector('img'),cap=lb.querySelector('p');let L=[],i=0;
+const src=g=>g.closest('a')?.href||g.src;
+const show=()=>{const g=L[i];im.src=src(g);cap.textContent=`${i+1} of ${L.length}  ${g.alt||g.closest('figure')?.querySelector('figcaption')?.textContent||''}`;};
+document.addEventListener('click',e=>{const g=e.target.closest('main img');if(!g)return;e.preventDefault();L=[...document.querySelectorAll('main img')];i=L.indexOf(g);show();lb.classList.add('on');});
+lb.addEventListener('click',e=>{if(e.target.classList.contains('pv')){i=(i-1+L.length)%L.length;show();}else if(e.target.classList.contains('nx')){i=(i+1)%L.length;show();}else if(e.target===lb||e.target.classList.contains('x'))lb.classList.remove('on');});
+addEventListener('keydown',e=>{if(!lb.classList.contains('on'))return;if(e.key==='Escape')lb.classList.remove('on');if(e.key==='ArrowRight'){i=(i+1)%L.length;show();}if(e.key==='ArrowLeft'){i=(i-1+L.length)%L.length;show();}});})();</script>
+</body></html>
