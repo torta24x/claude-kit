@@ -84,24 +84,22 @@ def merge(stored, new):
     return rows
 
 
+def _reply_step(e, texts):
+    """One entry's part of the last reply: a real user entry starts it again, assistant text adds."""
+    m = e.get('message') or {}
+    content = m.get('content') if isinstance(m, dict) else None
+    if e.get('type') == 'user':
+        real = isinstance(content, str) or any(b.get('type') == 'text' for b in content or [] if isinstance(b, dict))
+        if real and not e.get('isMeta'):
+            return []
+    elif e.get('type') == 'assistant' and isinstance(content, list):
+        texts += [b.get('text', '') for b in content if isinstance(b, dict) and b.get('type') == 'text']
+    return texts
+
+
 def last_reply(transcript):
     """Text of the assistant entries after the last real owner prompt."""
-    texts = []
-    with open(transcript, errors='ignore') as f:
-        for line in f:
-            try: e = json.loads(line)
-            except ValueError: continue
-            if not isinstance(e, dict):
-                continue
-            m = e.get('message') or {}
-            content = m.get('content') if isinstance(m, dict) else None
-            if e.get('type') == 'user':
-                real = isinstance(content, str) or any(b.get('type') == 'text' for b in content or [] if isinstance(b, dict))
-                if real and not e.get('isMeta'):
-                    texts = []
-            elif e.get('type') == 'assistant' and isinstance(content, list):
-                texts += [b.get('text', '') for b in content if isinstance(b, dict) and b.get('type') == 'text']
-    return '\n'.join(texts)
+    return scan(transcript)[1]
 
 
 # ---------------------------------------------------------------- owner prompts
@@ -170,13 +168,21 @@ def _local_iso(stamp):
 
 def owner_prompts(transcript_path, skip_prefixes=()):
     """Owner prompt entries of the transcript, file order."""
+    return scan(transcript_path, skip_prefixes)[0]
+
+
+def scan(transcript_path, skip_prefixes=()):
+    """One pass over the transcript: (owner prompt entries in file order, last reply text)."""
     skip = SKIP_PREFIXES + tuple(p for p in skip_prefixes if isinstance(p, str) and p)
-    out = []
+    out, texts = [], []
     with open(transcript_path, errors='ignore') as f:
         for line in f:
             try: e = json.loads(line)
             except ValueError: continue
-            if not isinstance(e, dict) or not _is_owner(e, skip):
+            if not isinstance(e, dict):
+                continue
+            texts = _reply_step(e, texts)
+            if not _is_owner(e, skip):
                 continue
             uuid = e.get('uuid')
             if not isinstance(uuid, str) or not uuid:
@@ -192,7 +198,16 @@ def owner_prompts(transcript_path, skip_prefixes=()):
             if images:
                 p['images'] = images
             out.append(p)
-    return out
+    return out, '\n'.join(texts)
+
+
+def quote_marks(text):
+    """Reply lines equal to a mark are rewritten, so a reply cannot forge an owner prompt block."""
+    lines = text.split('\n')
+    for i, ln in enumerate(lines):
+        if ln.strip() in (BEGIN, END):
+            lines[i] = ln.replace('<!-- owner-prompt:', '<!-- quoted owner-prompt:', 1)
+    return '\n'.join(lines)
 
 
 def prompt_block(p, session, proj):
@@ -245,7 +260,10 @@ def _add_seen(uuids):
         return
     old, _ = _read_seen()
     have = set(old)
-    rows = (old + [u for u in uuids if u not in have])[-SEEN_KEEP:]
+    _write_seen((old + [u for u in uuids if u not in have])[-SEEN_KEEP:])
+
+
+def _write_seen(rows):
     os.makedirs(os.path.dirname(SEEN) or '.', exist_ok=True)
     tmp = '%s.%d.tmp' % (SEEN, os.getpid())
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -304,11 +322,12 @@ def prepare(ev, now=None):
         return None
     now = now or dt.datetime.now().astimezone()
     conf = load_conf()
-    prompts = owner_prompts(tp, tuple(conf.get('skip_prefixes') or ()) if isinstance(conf.get('skip_prefixes'), list) else ())
+    prompts, reply = scan(tp, tuple(conf.get('skip_prefixes') or ()) if isinstance(conf.get('skip_prefixes'), list) else ())
     seen, seen_exists = _read_seen()
     send, seed = select_new(prompts, set(seen), seen_exists, now)
     _add_seen(seed)
-    reply = last_reply(tp)
+    if not os.path.exists(SEEN):  # first run: from now on an unsent prompt stays a candidate
+        _write_seen([])
     tickets = parse_reply(reply)
     if not send and not tickets:
         return None
@@ -337,7 +356,7 @@ def deliver(job, ssh=None):
     day = now.strftime('%Y-%m-%d')
     data = ''.join(prompt_block(p, job['session'], job['proj']) for p in send)
     if tickets:
-        data += f'\n\n<!-- {now.strftime("%H:%M:%S")} -->\n{job["reply"]}'
+        data += f'\n\n<!-- {now.strftime("%H:%M:%S")} -->\n{quote_marks(job["reply"])}'
     d = _quote_dir(ops.rstrip('/') + '/from-mac/desk-sync')
     r = ssh(host, f'umask 077; mkdir -p {d} && cat >> {d}/{day}.md', data)
     res['pushed'] = r.returncode == 0
@@ -381,6 +400,14 @@ def main():
     if os.fork():  # detach: the reply never waits on the network
         return
     os.setsid()
+    try:  # let go of the caller's stdin, stdout and stderr at once
+        null = os.open(os.devnull, os.O_RDWR)
+        for fd in (0, 1, 2):
+            os.dup2(null, fd)
+        if null > 2:
+            os.close(null)
+    except OSError:
+        pass
     try: deliver(job)
     except Exception as e: _log('error %s' % type(e).__name__)
     os._exit(0)
