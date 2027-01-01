@@ -1,0 +1,7 @@
+{"type": "assistant", "timestamp": "2027-01-15T07:58:20.000Z", "message": {"content": [{"type": "tool_use", "name": "SendMessage", "input": {"to": "a0123456789abcdef", "recipient": "a0123456789abcdef", "type": "message", "message": "x"}}]}}
+{"type": "assistant", "timestamp": "2027-01-15T07:56:40.000Z", "message": {"content": [{"type": "tool_use", "name": "SendMessage", "input": {"to": "a0123456789abcdef", "recipient": "a0123456789abcdef", "type": "message", "message": "x", "recipient_kind": "agent"}}]}}
+{"type": "assistant", "timestamp": "2027-01-15T07:55:00.000Z", "message": {"content": [{"type": "tool_use", "name": "SendMessage", "input": {"to": "sess-b", "recipient": "sess-b", "type": "message", "message": "x"}}]}}
+{"type": "assistant", "timestamp": "2027-01-15T07:53:20.000Z", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": "grep -n relay.sh notes.md"}}]}}
+{"type": "assistant", "timestamp": "2027-01-15T07:51:40.000Z", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": "cat send.sh | head"}}]}}
+{"type": "assistant", "timestamp": "2027-01-15T07:50:00.000Z", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": "echo tmux send-keys"}}]}}
+{"type": "assistant", "timestamp": "2027-01-15T07:48:20.000Z", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": "relay sess-b hello there"}}]}}

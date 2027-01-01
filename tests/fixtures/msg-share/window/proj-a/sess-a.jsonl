@@ -1,0 +1,4 @@
+{"type": "assistant", "timestamp": "2027-01-15T07:58:20.000Z", "message": {"content": [{"type": "tool_use", "name": "SendMessage", "input": {"to": "sess-b", "recipient": "sess-b", "type": "message", "message": "x", "recipient_kind": "name"}}]}}
+{"type": "assistant", "timestamp": "2027-01-14T07:00:00.000Z", "message": {"content": [{"type": "tool_use", "name": "SendMessage", "input": {"to": "sess-b", "recipient": "sess-b", "type": "message", "message": "x", "recipient_kind": "name"}}]}}
+{not json
+{"type": "assistant", "timestamp": "2027-01-15T07:56:40.000Z", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": "relay.sh s t"}}]}}

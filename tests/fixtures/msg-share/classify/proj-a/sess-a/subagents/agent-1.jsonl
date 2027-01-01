@@ -1,0 +1,2 @@
+{"type": "assistant", "timestamp": "2027-01-15T07:58:20.000Z", "message": {"content": [{"type": "tool_use", "name": "SendMessage", "input": {"to": "sess-c", "recipient": "sess-c", "type": "message", "message": "x", "recipient_kind": "session"}}]}}
+{"type": "assistant", "timestamp": "2027-01-15T07:56:40.000Z", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": "cd /x && timeout 5 bash /p/relay.sh s t"}}]}}
