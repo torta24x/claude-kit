@@ -28,8 +28,58 @@ TYPED_KINDS = ("relay_sh", "send_sh", "relay_wrapper", "send_keys")
 READ_CMDS = ("grep", "tail", "cat", "sed", "head")
 
 
+HEREDOC_RE = re.compile(r"""<<(-?)\s*(?:'([^']*)'|"([^"]*)"|\\?([A-Za-z_][A-Za-z0-9_]*))""")
+
+
+def heredoc_tags(line):
+    """The heredoc tags opened on one line, in order: [(tag, dash)]. Quote-aware; <<< is skipped."""
+    tags, q, i = [], None, 0
+    while i < len(line):
+        c = line[i]
+        if q:
+            if c == q:
+                q = None
+            elif c == "\\" and q == '"':
+                i += 1
+        elif c in "'\"":
+            q = c
+        elif c == "\\":
+            i += 1
+        elif line.startswith("<<<", i):
+            i += 3
+            continue
+        elif line.startswith("<<", i):
+            m = HEREDOC_RE.match(line, i)
+            if m:
+                tag = m.group(2) if m.group(2) is not None else (
+                    m.group(3) if m.group(3) is not None else m.group(4))
+                tags.append((tag, m.group(1) == "-"))
+                i = m.end()
+                continue
+        i += 1
+    return tags
+
+
+def drop_heredocs(cmd):
+    """Remove heredoc bodies (<<TAG, <<-TAG, <<'TAG', <<"TAG") and their end lines: a body is data."""
+    if "<<" not in cmd:
+        return cmd
+    out, pending = [], []
+    for line in cmd.split("\n"):
+        if pending:
+            tag, dash = pending[0]
+            if (line.lstrip("\t") if dash else line) == tag:
+                pending.pop(0)
+            continue
+        out.append(line)
+        pending = heredoc_tags(line)
+    return "\n".join(out)
+
+
 def split_simple(cmd):
-    """Split a shell command into simple commands at ; && || | ( and newlines, quote-aware."""
+    """Split a shell command into simple commands at ; && || | ( and newlines, quote-aware.
+    Heredoc bodies are dropped first."""
+    cmd = drop_heredocs(cmd)
     parts, cur, q, i = [], [], None, 0
     while i < len(cmd):
         c = cmd[i]
@@ -68,16 +118,24 @@ def words(simple):
     return re.findall(r"""'[^']*'|"(?:\\.|[^"\\])*"|\S+""", simple)
 
 
+SHELL_WORDS = ("do", "then", "else", "elif", "if", "while", "until", "{", "!")
+
+
 def command_words(simple):
-    """The words from the command position on: skips bash, sh, timeout <n>, env assignments."""
+    """The words from the command position on: skips bash, sh, timeout <n>, env assignments,
+    env and its options, and the shell words do then else elif if while until { !."""
     w = words(simple)
     i = 0
     while i < len(w):
         t = w[i]
         if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", t):
             i += 1
-        elif t in ("bash", "sh", "exec", "nohup"):
+        elif t in ("bash", "sh", "exec", "nohup") or t in SHELL_WORDS:
             i += 1
+        elif t == "env":
+            i += 1
+            while i < len(w) and w[i].startswith("-"):
+                i += 1
         elif t == "timeout":
             i += 1
             while i < len(w) and w[i].startswith("-"):
