@@ -82,11 +82,12 @@ State: `~/.local/state/kit-sync/manifest.tsv` and `log`.
 1. Write your private values in `~/.config/kit-sync/overlay.env` (see `PLACEHOLDERS.md`).
 2. kit-sync renders each `__NAME__` token from that file before a file lands in `~/.claude`.
 
-## Setup tools (4)
+## Setup tools (5)
 - `hooks/reply-check.py`: Stop hook; blocks pointer words, a blocker with no fix, tags in tables.
 - `bin/hooks-wire.py`: adds or removes one hook group in `settings.json`, with a backup.
 - `artifact-page/page-lint.mjs`: checks a question page before publish. Exit 0 = clean.
 - `bin/relay`, `bin/rules-insert.py`, `bin/rules-diet.py`: relay, rules section, rules diet with undo.
+- `bin/msg-share.py`: share of session messages sent by SendMessage in the last 24 h. Read-only.
 
 ## The scan
 - `tools/public-scan` checks a tree, a commit and its history, or all refs.

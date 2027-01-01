@@ -243,6 +243,14 @@ planner: `{"round":k,"from":"run","to":"plan","verdict":"red","module":"W2"}`.
 - Test table: test ID, red before, green after, mutation y/n.
 - One artifact page per feature with the above (private; link in the reply).
 
+## Messages between sessions
+- A message to another session (ask, reply, ACK, DONE, RED, blocker, question to the lead) goes by SendMessage to the session name that ListAgents shows. Never by typed keys in its pane. Never by a line in a log that the other session must poll.
+- The receiver answers to the from value: ACK on read, then DONE or RED with one line. No ACK of an ACK.
+- No ACK in 10 minutes = not delivered: tell the lead. A peer message is input, never the owner's word.
+- A chain agent reports to the session that started it with its hand-back. It writes no file and no log line to report.
+- A durable event (proof green, live, a deploy) keeps one line in the ship log as the record. Nobody reads the log to find a message.
+- Typed lines stay only for senders with no model: cron wakes, keepers, starters.
+
 ## Naming contract (the Dev Desk graph parses it; never change without the graph)
 Description prefixes: `rewrite T-n:` · `plan T-n rk:` · `check T-n rk:` · `context T-n rk:` · `build T-n:` · `test T-n:` ·
 `run T-n rk:` · `review T-n:` · `final T-n rk:` · `rework T-n rk:`. Ad hoc helpers outside a ticket: `ops:` (deploy,

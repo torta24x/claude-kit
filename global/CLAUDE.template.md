@@ -81,7 +81,7 @@ How to use this file:
 # Parallel by default
 - Run as many agents as the work splits into, one per disjoint chunk (files, branch, test area, CI shard). One writer per file.
 - Heavy work (builders, reviews, local CI, e2e) runs on the build server __BUILD_HOST__. The laptop __LAPTOP_HOST__ runs no agents, except a few when the build server is loaded.
-- A laptop session relays agent work to a build-server session in tmux and reads the pane to confirm. A relay left unsent in the input box counts as not sent.
+- A session sends work to another session by SendMessage, to the session name that ListAgents shows. The receiver answers ACK, then DONE or RED. No ACK in 10 minutes counts as not delivered. Typed lines stay only for senders with no model (cron wakes, keepers, starters).
 - Keep the build-server load average under its limit. Over it, queue the next agent; never kill a running one.
 - Every full local proof goes through a memory-capped wrapper. Exit 137 means read the memory log first.
 - Stop a heavy run only with the stop-run script and a reason. A plain kill is not recorded.
