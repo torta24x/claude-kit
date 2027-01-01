@@ -13,6 +13,8 @@ Placeholders (see PLACEHOLDERS.md): __OPS_DIR__ the private ops folder, __BUILD_
 __LAPTOP_HOST__ the laptop, __PRODUCT_REPO__ the main product repo. Limits below (22G, load 18, 2 runs, 6 slots,
 16G) are the defaults of one team: set your own, keep the shape.
 
+Before the first line of code and before each merge: read `ci-traps.md` beside this file (top causes of red runs, the check that catches each one in minutes) and run the guard set it names.
+
 ## A. Before any push that runs CI (on the build server, same sha). Each step writes one line of the LOCAL PROOF block. No line = not run = no ready line.
 A0. Base first. Fetch the remote, merge its dev branch, commit, then run every step below on that merged commit. `git status --porcelain` shows no tracked change and no untracked source file. Read the base: `gh run list --branch dev --workflow ci --limit 1 --json conclusion,headSha`. Base red: write its red test ids in the proof block as INHERITED and do not fix them in this branch.
   After each merge of dev (A0, A8): date-ordered data files (release notes, what's-new lists) keep their entries in date order; a doc that cites a file or line that dev moved gets its citation re-read, then the doc-parity stamp is redone in its own commit.

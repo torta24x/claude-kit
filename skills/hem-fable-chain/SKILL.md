@@ -49,6 +49,7 @@ Holds with: `hem-parallel-release` (stages after build), `hem-github-ci` (push),
 - Each `desk` command starts with `DESK_USER=manager`, as written below. The answer `unknown_user` = it was left out.
 
 ## 0. Split
+Every build, test and rework prompt names `hem-github-ci/ci-traps.md`: the agent runs its own tests and the guard set before it reports, so the one full run at the end goes green the first time.
 The lead (the session the owner talks to) never writes a build prompt itself. It splits the ask into tasks with
 disjoint files (one task = one writer set) and files a Dev Desk ticket per task (`DESK_USER=manager desk new`, owner words verbatim).
 Every task below runs in parallel with the others. Trivial asks (one-line answer, a lookup, a status) skip the chain.
