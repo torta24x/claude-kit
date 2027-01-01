@@ -328,8 +328,11 @@ def prepare(ev, now=None):
     _add_seen(seed)
     if not os.path.exists(SEEN):  # first run: from now on an unsent prompt stays a candidate
         _write_seen([])
-    tickets = parse_reply(reply)
-    if not send and not tickets:
+    # 12-31 (Com): every non-empty reply goes to the server day file; tickets only add the desk merge
+    if not isinstance(reply, str) or not reply.strip():
+        reply = ''
+    tickets = parse_reply(reply) if reply else {}
+    if not send and not reply:
         return None
     cwd = ev.get('cwd') if isinstance(ev.get('cwd'), str) else ''
     sid = ev.get('session_id') if isinstance(ev.get('session_id'), str) else ''
@@ -341,7 +344,7 @@ def deliver(job, ssh=None):
     """Network part: one append, then the desk asks. Returns the run result."""
     ssh = ssh or _ssh
     conf, send, tickets = job['conf'], job['send'], job['tickets']
-    res = {'sent': [], 'reply': bool(tickets), 'pushed': False}
+    res = {'sent': [], 'reply': bool(job['reply']), 'pushed': False}
     hosts = _hosts(conf)
     ops = _value(conf.get('ops_dir')) or _value(OPS_DIR)
     desk = _value(conf.get('desk')) or DESK
@@ -355,7 +358,7 @@ def deliver(job, ssh=None):
     now = job['now'].astimezone()
     day = now.strftime('%Y-%m-%d')
     data = ''.join(prompt_block(p, job['session'], job['proj']) for p in send)
-    if tickets:
+    if job['reply']:
         data += f'\n\n<!-- {now.strftime("%H:%M:%S")} -->\n{quote_marks(job["reply"])}'
     d = _quote_dir(ops.rstrip('/') + '/from-mac/desk-sync')
     r = ssh(host, f'umask 077; mkdir -p {d} && cat >> {d}/{day}.md', data)
@@ -364,7 +367,7 @@ def deliver(job, ssh=None):
         res['sent'] = [p['uuid'] for p in send]
         _add_seen(res['sent'])
     _log('append via %s: prompts %d [%s] reply %s -> %s' % (
-        host, len(send), ','.join(p['uuid'][:8] for p in send), 'yes' if tickets else 'no',
+        host, len(send), ','.join(p['uuid'][:8] for p in send), 'yes' if job['reply'] else 'no',
         'ok' if res['pushed'] else 'failed rc %s' % r.returncode))
     for t, asks in tickets.items():
         for _try in range(2):  # asksBase is an optimistic lock: reload once if the server wrote in between

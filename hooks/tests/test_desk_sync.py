@@ -244,14 +244,15 @@ class PromptBlock(Base):
         self.conf()
         res = self.go([user("plain question", "u-plain-0001"), asst("Short answer, no tables.")])
         self.assertEqual(res["sent"], ["u-plain-0001"])
-        self.assertIs(res["reply"], False)
+        self.assertIs(res["reply"], True)  # 12-31 (Com): every reply goes, tables or not (DSK-T21)
         self.assertIs(res["pushed"], True)
         ap = self.appends()
         self.assertEqual(len(ap), 1)
         data = ap[0][2]
         self.assertIn(BEGIN, data)
-        self.assertIsNone(TIMEMARK.search(data))
-        self.assertNotIn("Short answer", data)
+        self.assertLess(data.index(END), TIMEMARK.search(data).start())
+        self.assertTrue(data.endswith("Short answer, no tables."))
+        self.assertFalse(any(" show " in c[1] or " set " in c[1] for c in self.calls))
 
     def test_t10_no_prompt_twice_none_lost(self):  # DSK-T10
         self.conf()
@@ -262,11 +263,12 @@ class PromptBlock(Base):
         data = self.appends()[0][2]
         self.assertLess(data.index("u-one-000001"), data.index("u-two-000001"))
         self.assertEqual(data.count(BEGIN), 2)
-        n = len(self.calls)
         r2 = self.go(entries)
         self.assertEqual(r2["sent"], [])
-        self.assertEqual(len(self.appends()), 1)
-        self.assertEqual(len(self.calls), n)
+        # 12-31 (Com): the reply goes again (DSK-T21), but no prompt block is sent twice
+        self.assertEqual(len(self.appends()), 2)
+        self.assertNotIn(BEGIN, self.appends()[1][2])
+        self.assertNotIn("u-one-000001", self.appends()[1][2])
         # a failed append keeps the uuid out of the seen file; the next run sends it again
         self.seen("u-old-000001")
         self.append_rc = 1
@@ -500,6 +502,28 @@ class Rework0b(Base):
         took = time.monotonic() - t0
         self.assertEqual(p.returncode, 0)
         self.assertLess(took, 2.0, "caller pipes held %.1f s by the detached child (ssh ran)" % took)
+
+class EveryReplyGoes(Base):
+    def test_t21_every_reply_goes_tickets_only_add_the_desk_merge(self):  # DSK-T21
+        # 12-31 Mac hook (Com): every non-empty reply goes to the day file; tickets only add the desk merge.
+        self.conf(desk="deskcmd")
+        self.seen("u-old-0000001")
+        res = self.go([user("old ask", "u-old-0000001"), asst("Plain status, no tables, it's \"done\".")])
+        ap = self.appends()
+        self.assertEqual(len(ap), 1, "a reply with no ticket and no new prompt must still be appended")
+        self.assertIsNotNone(TIMEMARK.search(ap[0][2]))
+        self.assertIn("Plain status, no tables", ap[0][2])
+        self.assertNotIn(BEGIN, ap[0][2])
+        self.assertIs(res["pushed"], True)
+        self.assertFalse(any(" show " in c[1] or "deskcmd set" in c[1] for c in self.calls), "no desk merge")
+        self.calls = []
+        res = self.go([user("old ask", "u-old-0000001"), asst(REPLY)])
+        self.assertEqual(len(self.appends()), 1)
+        self.assertTrue(any("deskcmd set T-12 " in c[1] for c in self.calls), "tickets still merge")
+        self.calls = []
+        res = self.go([user("old ask", "u-old-0000001"), asst("   \n")])
+        self.assertEqual(self.appends(), [], "an empty reply appends nothing")
+        self.assertFalse(any(" show " in c[1] or " set " in c[1] for c in self.calls))
 
 
 if __name__ == "__main__":
