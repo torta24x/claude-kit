@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Fixture page</title>
+<style>.opt{color:#111}</style></head><body>
+<h1>Fixture page</h1>
+<p>Static intro. Short line here.</p>
+<div data-q="S1" data-rec="a"><p>Which one to use?</p><div class="opt" data-k="a">★ First choice.</div><div class="opt" data-k="b">Second choice.</div></div>
+<div data-q="S2" data-rec="b"><p>Which next?</p><div class="opt" data-k="a">First.</div><div class="opt" data-k="b">★ Second.</div></div>
+<div id="app"></div>
+<script>
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+document.getElementById('app').innerHTML = (typeof Q !== 'undefined' ? Q : []).map(c => '<div>' + esc(c.t) + '</div>').join('');
+</script>
+
+</body></html>

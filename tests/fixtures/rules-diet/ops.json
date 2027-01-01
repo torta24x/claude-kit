@@ -1,0 +1,36 @@
+[
+  {
+    "id": "R-001",
+    "op": "drop",
+    "sha": "1c4d8caf6f63ed0a6e83fab0a63e67f4090fb0a1fa50377e931df6692c6ff8db",
+    "head": "- Hotel: old temporary exception that the team stopped using",
+    "group": "old",
+    "why": "Exception no longer used."
+  },
+  {
+    "id": "R-002",
+    "op": "shorten",
+    "sha": "e2f913cf3cc13e7227a9ad786aeeb187b9f3b21290940a2f042fea15417f7870",
+    "head": "- Charlie: a long story about one old incident that no longe",
+    "group": "long",
+    "why": "Story, not rule.",
+    "new": "- Charlie: one old incident; no action today (log R-002)."
+  },
+  {
+    "id": "R-003",
+    "op": "shorten",
+    "sha": "3bcf20ec1944fe1c1c63e2be09e772d121e02bdc07a3ffa3423dd106f7e9b6b1",
+    "head": "- Lima: a long explanation of the table format that repeats ",
+    "group": "long",
+    "why": "Repeats the template.",
+    "new": "- Lima: the table format is in the kit template (log R-003)."
+  },
+  {
+    "id": "R-004",
+    "op": "add",
+    "group": "new",
+    "why": "New rule.",
+    "after": "36083771476a2f38d7cffb2ae5f962cdbe8cf5af941773375f064fc954a86bb8",
+    "new": "- Echo2: always show the red test first."
+  }
+]

@@ -1,0 +1,5 @@
+#!/bin/bash
+# Fake sender (local mode): logs argument count and text; exits FAKE_SENDER_RC (default 0).
+echo "sender argc=$# $*" >> "${FAKE_LOG:-/dev/null}"
+echo "fake-sender-output"
+exit "${FAKE_SENDER_RC:-0}"

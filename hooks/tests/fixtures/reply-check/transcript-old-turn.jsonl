@@ -1,0 +1,4 @@
+{"type":"user","message":{"role":"user","content":"turn 1"}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Done, see above"}]}}
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"turn 2"}]}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"tu_1","name":"Bash","input":{"command":"true"}}]}}

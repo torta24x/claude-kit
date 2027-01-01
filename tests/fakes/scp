@@ -1,0 +1,6 @@
+#!/bin/bash
+# Fake scp: logs the call and which arguments were regular files at that moment; exits FAKE_SCP_RC (default 0).
+seen=""
+for a in "$@"; do [ -f "$a" ] && seen="$seen FILE-EXISTS:$(basename "$a")"; done
+echo "scp $*$seen" >> "${FAKE_LOG:-/dev/null}"
+exit "${FAKE_SCP_RC:-0}"

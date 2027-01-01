@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Fixture page</title>
+<style>.opt{color:#111}</style></head><body>
+<h1>Fixture page</h1>
+<p>Static intro. Short line here.</p>
+
+<div id="app"></div>
+<script>
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const Q = [ {id:'Q1', q: 'open ];
+document.getElementById('app').innerHTML = (typeof Q !== 'undefined' ? Q : []).map(c => '<div>' + esc(c.t) + '</div>').join('');
+</script>
+
+</body></html>

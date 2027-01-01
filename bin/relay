@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# relay: send one message to a named tmux session on another machine in one step.
+# Usage: relay <session> <marker> "<text>"
+#        relay <session> <marker> -f <file>
+# Config: ${RELAY_ENV:-$HOME/.config/relay/relay.env} with keys
+#   RELAY_SSH  ssh alias, or the word local
+#   RELAY_DROP folder on the far side that receives <marker>.md
+#   RELAY_SEND sender script on the far side: <sender> <session> "<line>"
+#   RELAY_OUT  local folder for the written file (default $HOME/.local/state/relay)
+# Test seams: RELAY_SSH_BIN, RELAY_SCP_BIN (default ssh, scp).
+# Steps: 0a check args (exit 1), 0b never-list (exit 2), 1 write (exit 10),
+#        2 copy (exit 11, no send), 3 send (ssh 255 = exit 12, else sender code).
+# It sends one line only: no second key, no answer to a dialog.
+# Bash 3.2 safe.
+
+set -u
+
+SESSION="${1:-}"
+MARKER="${2:-}"
+
+verdict() {
+  # $1 = rc, $2 = step ("" when sent)
+  if [ "$1" = "0" ]; then
+    echo "RELAY $MARKER -> $SESSION: sent"
+  else
+    echo "RELAY $MARKER -> $SESSION: NOT sent (rc $1, $2)"
+  fi
+}
+
+fail() {
+  # $1 = rc, $2 = step, $3 = message
+  echo "relay: $3" >&2
+  verdict "$1" "$2"
+  exit "$1"
+}
+
+usage() {
+  echo "usage: relay <session> <marker> \"<text>\" | relay <session> <marker> -f <file>" >&2
+}
+
+# Step 0a: arguments.
+if [ $# -lt 3 ]; then
+  usage
+  fail 1 "args" "missing argument"
+fi
+case "$SESSION" in
+  ''|*[!A-Za-z0-9_.-]*) fail 1 "args" "bad session name" ;;
+esac
+case "$MARKER" in
+  ''|*[!A-Za-z0-9_.-]*) fail 1 "args" "bad marker" ;;
+esac
+
+TEXT=""
+if [ "$3" = "-f" ]; then
+  FILE="${4:-}"
+  if [ -z "$FILE" ] || [ ! -f "$FILE" ] || [ ! -r "$FILE" ]; then
+    fail 1 "args" "file missing or not readable"
+  fi
+  if [ ! -s "$FILE" ]; then
+    fail 1 "args" "file is empty"
+  fi
+  TEXT="$(cat "$FILE")"
+else
+  TEXT="$3"
+fi
+if [ -z "$TEXT" ]; then
+  fail 1 "args" "text is empty"
+fi
+
+# Step 0b: never-list, before any write.
+case "$SESSION" in
+  llm-desk|desk-tunnel|keeper) fail 2 "never-list" "session $SESSION is on the never-list" ;;
+esac
+
+# Config.
+ENV_FILE="${RELAY_ENV:-$HOME/.config/relay/relay.env}"
+if [ ! -f "$ENV_FILE" ]; then
+  fail 1 "config" "config file missing: RELAY_ENV ($ENV_FILE)"
+fi
+RELAY_SSH=""
+RELAY_DROP=""
+RELAY_SEND=""
+RELAY_OUT_CFG=""
+while IFS= read -r line || [ -n "$line" ]; do
+  case "$line" in
+    ''|'#'*) continue ;;
+  esac
+  line="${line#export }"
+  key="${line%%=*}"
+  val="${line#*=}"
+  [ "$key" = "$line" ] && continue
+  # strip one pair of surrounding quotes
+  case "$val" in
+    \"*\") val="${val#\"}"; val="${val%\"}" ;;
+    \'*\') val="${val#\'}"; val="${val%\'}" ;;
+  esac
+  case "$key" in
+    RELAY_SSH) RELAY_SSH="$val" ;;
+    RELAY_DROP) RELAY_DROP="$val" ;;
+    RELAY_SEND) RELAY_SEND="$val" ;;
+    RELAY_OUT) RELAY_OUT_CFG="$val" ;;
+  esac
+done < "$ENV_FILE"
+for k in RELAY_SSH RELAY_DROP RELAY_SEND; do
+  eval "v=\${$k}"
+  if [ -z "$v" ]; then
+    fail 1 "config" "config key missing: $k"
+  fi
+done
+OUT="${RELAY_OUT_CFG:-${RELAY_OUT:-$HOME/.local/state/relay}}"
+SSH_BIN="${RELAY_SSH_BIN:-ssh}"
+SCP_BIN="${RELAY_SCP_BIN:-scp}"
+
+# Step 1: write the local file.
+LOCAL_FILE="$OUT/$MARKER.md"
+if ! { mkdir -p "$OUT" && printf '%s\n' "$TEXT" > "$LOCAL_FILE"; } 2>/dev/null; then
+  fail 10 "write" "write failed: $LOCAL_FILE"
+fi
+
+# Step 2: copy to the drop folder.
+REMOTE_FILE="$RELAY_DROP/$MARKER.md"
+if [ "$RELAY_SSH" = "local" ]; then
+  if ! { mkdir -p "$RELAY_DROP" && cp "$LOCAL_FILE" "$REMOTE_FILE"; }; then
+    fail 11 "copy" "copy failed"
+  fi
+else
+  if ! "$SCP_BIN" -q "$LOCAL_FILE" "$RELAY_SSH:$REMOTE_FILE"; then
+    fail 11 "copy" "copy failed"
+  fi
+fi
+
+# Step 3: send one line.
+LINE="RELAY $MARKER: read $REMOTE_FILE and act on it"
+if [ "$RELAY_SSH" = "local" ]; then
+  "$RELAY_SEND" "$SESSION" "$LINE"
+  rc=$?
+else
+  CMD="$(printf '%q %q %q' "$RELAY_SEND" "$SESSION" "$LINE")"
+  "$SSH_BIN" "$RELAY_SSH" "$CMD"
+  rc=$?
+  if [ "$rc" = "255" ]; then
+    echo "relay: ssh failed" >&2
+    verdict 12 "send"
+    exit 12
+  fi
+fi
+verdict "$rc" "send"
+exit "$rc"

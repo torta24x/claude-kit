@@ -3,6 +3,8 @@
 A question page shows the state of each answer and closes itself when all work is done.
 The session that made the page writes the state into the page db. This file tells how.
 
+Run page-lint.mjs on the page file first. Exit 0 is necessary.
+
 ## What the page shows (3 places)
 - A chip on each card: Received, Building, Done or Kept, with an icon.
 - The State column in the Decided table: the chip, the commit, the note.

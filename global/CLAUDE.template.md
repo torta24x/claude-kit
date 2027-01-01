@@ -34,6 +34,14 @@ How to use this file:
 - Be brutally honest and practical. Say what is not ready, what will not work, what it takes. Mark a guess as a guess.
 - Never print a secret. Never put a private value in a public repo.
 
+# Ask first: what auto mode blocks
+- Auto mode refuses some steps. Ask the owner first; never try, fail, then ask.
+- Ask before: a push before the public secrets scan; a push to main or dev without green CI.
+- Ask before: a standing rule written to CLAUDE.md that is your reading, not the owner's words.
+- Ask before: a database reset, a force push, a production deploy.
+- A default on a money, stock, approval or permission fork takes effect only when the owner
+  turns that area on. All areas start off.
+
 # Design principles
 - Chunks, not everything: show a short first piece; detail opens on demand.
 - Daily-use software: short labels, no description lines under buttons. A tooltip at most.

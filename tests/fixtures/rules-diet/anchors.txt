@@ -1,0 +1,10 @@
+Alpha: run the checks
+Ask first: what auto mode blocks
+Echo: never skip the review
+Mike: the last rule
+# byte-same
+- Alpha: run the checks before every push and read the output twice.
+- Foxtrot: use the shared script for every release, never a hand copy.
+@~/rules-a.md
+@~/rules-b.md
+@~/rules-c.md

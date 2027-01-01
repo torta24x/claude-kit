@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Fixture page</title>
+<style>.opt{color:#111}</style></head><body>
+<h1>Fixture page</h1>
+<p>Static intro. Short line here.</p>
+
+<div id="app"></div>
+<script>
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const Q = [
+{id:'Q1',p:'high',t:'Choose the export format',mod:'reports',q:'Which format should the export use by default?',ex:'Example: 3 files of 14',rec:'a',why:'Works on every phone (tested in 3 browsers)',o:[{k:'a',t:'CSV file.',m:'<b>a</b>'},{k:'b',t:'XLSX file.',m:'<b>b</b>'},{k:'c',t:'PDF file.',m:'<b>c</b>'}]},
+{id:'Q2',p:'high',t:'Decide T-12 then T-12 and T-12 again',mod:'reports',q:'Which format should the export use by default?',ex:'Example: 3 files of 14',rec:'a',why:'Works on every phone (tested in 3 browsers)',o:[{k:'a',t:'CSV file.',m:'<b>a</b>'},{k:'b',t:'XLSX file.',m:'<b>b</b>'},{k:'c',t:'PDF file.',m:'<b>c</b>'}]}
+];
+document.getElementById('app').innerHTML = (typeof Q !== 'undefined' ? Q : []).map(c => '<div>' + esc(c.t) + '</div>').join('');
+</script>
+
+</body></html>

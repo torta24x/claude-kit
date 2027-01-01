@@ -125,7 +125,7 @@ Works with ~/.claude/information-output.md (house design system look, counts, ta
 - Make the db documents with `page-status.mjs` (claude-kit/artifact-page). Do not write them by hand.
 - Use the block marked "status:" in ~/code/claude-kit/artifact-page/template.html. Do not write a second one.
 
-## Check before publish (14 checks)
+## Check before publish (15 checks)
 - Text in ASD-STE100? Any sentence over 20 (instruction) or 25 (description) words?
 - Portfolio layout: centred body, timeline rail next to it, no counts in the rail, grid background?
 - A diagram for every process, animated on the page?
@@ -141,3 +141,5 @@ Works with ~/.claude/information-output.md (house design system look, counts, ta
 - A question page has the Done button, with the real session name and ticket, and a row in pages.json (rule 13)?
 - A question page has the status block, and its session writes ack, status
   and the archive mark (rule 14)?
+- artifact-page/page-lint.mjs of the kit exits 0 on the page (no double escape, cut text,
+  repeated option letter or wrong star)?
