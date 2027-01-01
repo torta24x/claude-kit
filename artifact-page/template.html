@@ -110,8 +110,17 @@ main#main{background:color-mix(in srgb,var(--pg) 70%,var(--s1));border:1px solid
 .foot .dotok{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}
 .foot .dotno{background:var(--warn)}
 .rail{bottom:32px}.rail .rp{display:none}
+/* status: chip on each card, State column, bar text, closed screen */
+.stt{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--ink)}.stt[hidden]{display:none}
+.ico{width:14px;height:14px;flex:none;vertical-align:-2px}
+[data-state=received] .ico{color:var(--br)}[data-state=building] .ico{color:var(--warn)}[data-state=done] .ico{color:var(--ok)}[data-state=kept] .ico{color:var(--mut)}
+.lbl{color:var(--ink);font-weight:500}td.stc .lbl{margin-left:4px}.sha{margin-left:4px;color:var(--mut)}.nt{color:var(--mut)}
+#ack{font-size:13px;color:var(--ink);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}#ack:hover{text-decoration:underline}
+#closed{min-height:100vh;display:grid;place-content:center;justify-items:center;text-align:center;gap:8px;padding:24px}#closed[hidden]{display:none}
+#closed h1{margin:0;font-size:24px;font-weight:600;color:var(--ink)}#closed p{margin:0;color:var(--mut)}
+body.closed{padding-left:0!important}body.closed > :not(#closed){display:none!important}
 </style></head><body>
-<div class="bar"><div class="bin"><b>__TITLE__</b><span class="st" id="cnt">Decisions: 0 of 0 answered</span><div class="meter"><i id="mtr"></i></div><label class="st"><input type="checkbox" id="onlyOpen" checked> Only open</label><button id="allRec" type="button">Confirm ★ for all open</button><button class="th" id="th" type="button" aria-label="Day or night">Day</button><button id="doneBtn" type="button" aria-live="polite">Done</button></div></div>
+<div class="bar"><div class="bin"><b>__TITLE__</b><span class="st" id="cnt">Decisions: 0 of 0 answered</span><a id="ack" href="#decT" hidden></a><div class="meter"><i id="mtr"></i></div><label class="st"><input type="checkbox" id="onlyOpen" checked> Only open</label><button id="allRec" type="button">Confirm ★ for all open</button><button class="th" id="th" type="button" aria-label="Day or night">Day</button><button id="doneBtn" type="button" aria-live="polite">Done</button></div></div>
 <aside class="rail" aria-label="Sections"><p class="rt">__KIND__</p><p class="rn">__PROJECT__</p><ol id="railList"><span class="fill" id="railFill"></span></ol><p class="rp" id="railPos"></p></aside>
 <div class="wrap">
 <main id="main" class="hideAns">
@@ -168,7 +177,7 @@ main#main{background:color-mix(in srgb,var(--pg) 70%,var(--s1));border:1px solid
 <div id="qs"></div>
 <h3>Decided</h3>
 <p id="alldone" class="note" hidden>All answered. Say "answered" in chat.</p>
-<table><thead><tr><th>Q</th><th>Choice</th><th>Comment</th><th>When</th></tr></thead><tbody id="dec"></tbody></table>
+<table id="decT"><thead><tr><th>Q</th><th>Choice</th><th>Comment</th><th>When</th><th>State</th></tr></thead><tbody id="dec"></tbody></table>
 </section>
 </main></div>
 <div class="foot" role="status"><div class="fin"><span>Section <b id="fSec">1 of 1</b></span><span>Decisions <b id="fDec">0 of 0</b></span><span id="fSave"><i class="dotok dotno" id="fDot"></i><span id="fSaveT">Answers: not saved yet</span></span><span class="sp">Updated <b id="fUpd"></b></span><span>Text: ASD-STE100</span></div></div>
@@ -266,7 +275,7 @@ for (const q of Q) {
   <div class="opts">${q.o.map(o=>`<label class="opt${o.k===q.rec?' on':''}"><span class="t"><input type="radio" name="${q.id}" value="${o.k}"${o.k===q.rec?' checked':''}><span>(${o.k}) ${esc(o.t)}</span>${o.k===q.rec?'<span class="star">★ rec</span>':''}</span><div class="mock">${esc(o.m).replace(/\n/g,'<br>')}</div></label>`).join('')}</div>
   <p class="rec"><b>★ (${q.rec})</b> ${esc(q.why)}</p>
   <textarea placeholder="Comment (optional)" aria-label="Comment for ${q.id}"></textarea>
-  <div class="row"><button type="button" class="cf">Confirm</button><button type="button" class="ghost ro" hidden>Reopen</button><span class="done" hidden></span></div></div>`;
+  <div class="row"><button type="button" class="cf">Confirm</button><button type="button" class="ghost ro" hidden>Reopen</button><span class="done" hidden></span><span class="stt" hidden></span></div></div>`;
 }
 qs.innerHTML = html;
 const card = id => document.getElementById(id);
@@ -287,7 +296,8 @@ function paint(){
   document.getElementById('cardq').textContent=open;
   document.getElementById('decsum').textContent=`${Q.length} questions, ${open} open`;
   document.getElementById('alldone').hidden=a<Q.length;
-  document.getElementById('dec').innerHTML = Q.filter(q=>ans[q.id]?.answered).map(q=>{const r=ans[q.id];return `<tr><td>${q.id}</td><td>(${esc(r.choice)}) ${esc(q.o.find(o=>o.k===r.choice)?.t)}</td><td>${esc(r.comment)}</td><td>${esc((r.at||'').slice(0,16).replace('T',' '))}</td></tr>`;}).join('') || '<tr><td colspan="4">Nothing answered yet.</td></tr>';
+  document.getElementById('dec').innerHTML = Q.filter(q=>ans[q.id]?.answered).map(q=>{const r=ans[q.id];return `<tr><td>${q.id}</td><td>(${esc(r.choice)}) ${esc(q.o.find(o=>o.k===r.choice)?.t)}</td><td>${esc(r.comment)}</td><td>${esc((r.at||'').slice(0,16).replace('T',' '))}</td><td class="stc" data-q="${q.id}">${stCell(q.id)}</td></tr>`;}).join('') || '<tr><td colspan="5">Nothing answered yet.</td></tr>';
+  paintStatus();
 }
 async function save(q,answered){
   const c=card(q.id);
@@ -311,18 +321,73 @@ doneBtn.addEventListener('click', async () => {
   doneBtn.disabled = true; doneBtn.textContent = 'Sending'; let saved = false, sent = false;
   await Promise.allSettled([...saving]);
   await Promise.all([
-    (async () => { try { if (!db) return; await db.doc('meta/done').set({at: new Date().toISOString(), round: ROUND, session: PAGE.session, ticket: PAGE.ticket}); saved = true; } catch { /* said below */ } })(),
+    (async () => { try { if (!db) return; await db.doc('meta/done').set({kind: 'done', at: new Date().toISOString(), round: ROUND, session: PAGE.session, ticket: PAGE.ticket}); saved = true; gotDone(); } catch { /* said below */ } })(),
     (async () => { try { const comments = window.claude ? await window.claude.use('comments') : null; if (!comments || await comments.canSendToClaude() !== 'available') return;
       await comments.sendToClaude({anchor: await comments.anchorFor(doneBtn), text: `Owner pressed Done: answers saved in db collection answers, round ${ROUND}. Read them and continue.`}); sent = true; } catch { /* Com tells the session */ } })(),
   ]);
   doneBtn.textContent = sent ? `Sent to ${PAGE.session}` : saved ? `Saved; Com will tell ${PAGE.session}` : 'Not sent: write "answered" in the chat'; doneBtn.disabled = false;
 });
+// status: what happened to each answer, and the closed screen. Keep this block the same on all question pages.
+// The session that made the page writes meta/ack and status/<qid> with round = ROUND (artifact-page/page-status.mjs, PAGE-STATUS.md).
+// Two snapshots, no polling. Closed = meta/done and every card done or kept: the page writes meta/archived once, then calls window.close().
+const ST = {received: 'Received', building: 'Building', done: 'Done', kept: 'Kept'};
+const ICO = {received: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', building: '<path d="M4 20h16"/><path d="M7 16V9l5-4 5 4v7"/>', done: '<path d="M20 6 9 17l-5-5"/>', kept: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>'};
+const stat = Object.create(null), meta = Object.create(null), TITLE0 = document.title; let doneLocal = false, closeOnce = false, subs = [];
+const stName = s => { const k = String(s ?? '').trim().toLowerCase(); return Object.hasOwn(ST, k) ? k : ''; };
+const stOwn = id => stName(stat[id]?.state);
+const stateOf = id => stOwn(id) || (meta.ack && ans[id]?.answered ? 'received' : '');
+const stChip = (s, v) => `<svg class="ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[s]}</svg><span class="lbl">${ST[s]}</span>${v && v.commit ? `<code class="sha">${esc(String(v.commit).slice(0, 7))}</code>` : ''}`;
+function stCell(id) { const s = stateOf(id); if (!s) return '-'; const v = stOwn(id) ? stat[id] : null; return stChip(s, v) + (v && v.note ? ` <span class="nt">${esc(v.note)}</span>` : ''); }
+function paintStatus() {
+  let d = 0, k = 0;
+  for (const q of Q) {
+    const own = stOwn(q.id), s = stateOf(q.id), c = card(q.id), el = c && c.querySelector('.stt');
+    if (own === 'done') d++; if (own === 'kept') k++;
+    if (!el) continue;
+    el.hidden = !s; el.innerHTML = s ? stChip(s, own ? stat[q.id] : null) : '';
+    if (s) el.dataset.state = s; else el.removeAttribute('data-state');
+    if (own && stat[q.id].note) el.title = String(stat[q.id].note); else el.removeAttribute('title');
+  }
+  for (const td of document.querySelectorAll('#decT td.stc')) { const s = stateOf(td.dataset.q); td.innerHTML = stCell(td.dataset.q); if (s) td.dataset.state = s; else td.removeAttribute('data-state'); }
+  const n = d + k, a = document.getElementById('ack');
+  if (a) {
+    const t = meta.ack ? Date.parse(meta.ack.receivedAt) : NaN, hm = Number.isNaN(t) ? '--:--' : new Date(t).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
+    a.textContent = meta.ack ? `Received ${hm}, Done ${n} of ${Q.length}` : Object.keys(stat).length ? `Done ${n} of ${Q.length}` : '';
+    a.hidden = !a.textContent;
+  }
+  const closed = (doneLocal || !!meta.done) && Q.length > 0 && n === Q.length, cl = document.getElementById('closed');
+  if (!cl) return;
+  if (!closed) { if (document.body.classList.contains('closed')) document.title = TITLE0; document.body.classList.remove('closed'); cl.hidden = true; return; }
+  const at = Date.parse(meta.archived?.at), put = (i, v) => { const e = document.getElementById(i); if (e) e.textContent = v; };
+  put('clTicket', `${PAGE.ticket}: ${TITLE0}`); put('clCount', `${Q.length} of ${Q.length} closed: ${d} done, ${k} kept`);
+  put('clDate', 'Closed ' + (Number.isNaN(at) ? new Date() : new Date(at)).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}));
+  document.body.classList.add('closed'); cl.hidden = false; document.title = 'Closed: ' + TITLE0;
+  if (!closeOnce) { closeOnce = true; (async () => {
+    try { if (db && !meta.archived) await db.doc('meta/archived').set({kind: 'archived', at: new Date().toISOString(), round: ROUND, session: PAGE.session, ticket: PAGE.ticket}); } catch { /* the page stays closed */ }
+    finally { try { window.close(); } catch { /* a tab a person opened stays open */ } }
+  })(); }
+}
+function gotDone() { doneLocal = true; paintStatus(); }
+function watchStatus() {
+  if (!db) return;
+  for (const f of subs) if (typeof f === 'function') try { f(); } catch { /* already closed */ }
+  subs = [['status', stat, v => v.q], ['meta', meta, v => v.kind]].map(([c, map, key]) => {
+    try { return db.collection(c).where('round', '==', ROUND).onSnapshot(snap => {
+      for (const x of Object.keys(map)) delete map[x];
+      for (const doc of (snap && snap.docs) || []) { const v = doc.data ? doc.data() : null; const id = v && typeof v === 'object' ? String(key(v) || doc.id || '') : ''; if (id) map[id] = v; }
+      paintStatus();
+    }, () => { /* the answers part shows the db message */ }); } catch { return null; }
+  });
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && db) watchStatus(); });
+// status-end
 paint();
 const t=setTimeout(()=>{if(!db)document.getElementById('dbmsg').hidden=false;},10000);
 (async()=>{try{
   db = window.claude ? await window.claude.use('db') : null; clearTimeout(t);
   if(!db){document.getElementById('dbmsg').hidden=false;return;}
   db.collection('answers').where('round','==',ROUND).onSnapshot(snap=>{for(const d of snap.docs){const v=d.data(); if(v&&v.q) ans[v.q]=v;} paint();},()=>{document.getElementById('dbmsg').hidden=false;});
+  watchStatus();
 }catch(e){document.getElementById('dbmsg').hidden=false;}})();
 }
 
@@ -339,6 +404,7 @@ const t=setTimeout(()=>{if(!db)document.getElementById('dbmsg').hidden=false;},1
   addEventListener('scroll', tick, {passive: true}); setInterval(tick, 1000); tick();
 })();
 </script>
+<div id="closed" hidden><h1>All done, closed</h1><p id="clTicket"></p><p id="clCount"></p><p id="clDate"></p></div>
 <!-- gallery: every image opens in a gallery view (artifact-pages.md rule 11) -->
 <style>.lb{position:fixed;inset:0;z-index:60;background:rgba(10,12,16,.92);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px}.lb.on{display:flex}
 .lb img{max-width:94vw;max-height:82vh;border-radius:6px;box-shadow:0 8px 40px rgba(0,0,0,.6);background:#fff}.lb p{color:#e6ebf1;font:13px "IBM Plex Sans",sans-serif;margin:0}

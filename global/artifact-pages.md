@@ -3,7 +3,7 @@
 Every artifact page, document page and report page that Claude builds, in every repo.
 Works with ~/.claude/information-output.md (house design system look, counts, tables). This file wins on pages.
 
-## Rules (13)
+## Rules (14)
 
 ### 1. Language: ASD-STE100 (Simplified Technical English)
 - The aerospace documentation standard (asd-ste100.org).
@@ -104,10 +104,28 @@ Works with ~/.claude/information-output.md (house design system look, counts, ta
 - The page maker does three things:
   - Set `PAGE = {session, ticket}` in the script: the real tmux session name and the ticket.
   - Publish with `capabilities: {db: {}, comments: {}}` (add `user: {}` when the page uses it).
-  - Add `{slug, session, ticket}` to `__OPS_DIR__/pages.json`. Remove the row when the answers are read.
+  - Add `{slug, session, ticket}` to `__OPS_DIR__/pages.json`. Do not remove the
+    row. Mark it archived when the page is closed (rule 14).
 - Use the block marked "done:" in ~/code/claude-kit/artifact-page/template.html. Do not write a second one.
 
-## Check before publish (13 checks)
+### 14. Status and close on each question page
+- The page shows what happened to each answer. The owner does not ask in the chat.
+- The session that made the page writes the status into the page db (ArtifactData tool):
+  - `meta/ack` = `{kind, round, receivedAt, by}` when it reads the answers.
+  - `status/<qid>` = `{q, round, state, note, commit, at}` at each change.
+  - States: received, building, done, kept. "Kept" = no change is necessary.
+- The page shows the state with an icon and a label:
+  - On each card and in the State column of the Decided table.
+  - In the status bar: "Received hh:mm, Done n of N".
+- Close: when `meta/done` is there and each card is done or kept, the page shows only "All done, closed".
+  - The page writes `meta/archived` one time, then calls `window.close()`.
+  - A browser does not close a tab that a person opened. The tab stays open on the closed screen.
+- The session then sets "archived": true on the row in `__OPS_DIR__/pages.json`.
+  - Com sends no card for an archived page.
+- Make the db documents with `page-status.mjs` (claude-kit/artifact-page). Do not write them by hand.
+- Use the block marked "status:" in ~/code/claude-kit/artifact-page/template.html. Do not write a second one.
+
+## Check before publish (14 checks)
 - Text in ASD-STE100? Any sentence over 20 (instruction) or 25 (description) words?
 - Portfolio layout: centred body, timeline rail next to it, no counts in the rail, grid background?
 - A diagram for every process, animated on the page?
@@ -121,3 +139,5 @@ Works with ~/.claude/information-output.md (house design system look, counts, ta
 - A click on an image opens the gallery view (rule 11)?
 - Each question has a closed "More details" fold that explains every code on it (rule 12)?
 - A question page has the Done button, with the real session name and ticket, and a row in pages.json (rule 13)?
+- A question page has the status block, and its session writes ack, status
+  and the archive mark (rule 14)?

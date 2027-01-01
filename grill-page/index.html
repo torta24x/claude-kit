@@ -45,8 +45,17 @@ textarea{width:100%;font:16px Manrope,sans-serif;border:1px solid var(--line);bo
 table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:6px;text-align:left;vertical-align:top}
 .note{background:var(--sel);border-radius:8px;padding:10px;margin:10px 0;font-size:14px}
 :focus-visible{outline:3px solid var(--selb);outline-offset:2px}
+/* status: chip on each card, State column, bar text, closed screen */
+.stt{display:inline-flex;align-items:center;gap:4px;font-size:14px;color:var(--ink)}.stt[hidden]{display:none}
+.ico{width:14px;height:14px;flex:none;vertical-align:-2px}
+[data-state=received] .ico{color:var(--selb)}[data-state=building] .ico{color:light-dark(#b26a00,#e0a030)}[data-state=done] .ico{color:light-dark(#2e7d32,#5cc466)}[data-state=kept] .ico{color:var(--mut)}
+.lbl{color:var(--ink);font-weight:700}td.stc .lbl{margin-left:4px}.sha{margin-left:4px;color:var(--mut)}.nt{color:var(--mut)}
+#ack{font-size:14px;color:inherit;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}#ack:hover{text-decoration:underline}
+#closed{min-height:100vh;display:grid;place-content:center;justify-items:center;text-align:center;gap:8px;padding:24px}#closed[hidden]{display:none}
+#closed h1{margin:0;font-size:clamp(26px,4vw,38px);color:var(--ink)}#closed p{margin:0;color:var(--mut)}
+body.closed > :not(#closed){display:none!important}
 </style></head><body>
-<div class="bar"><b>Decision sheet</b><span id="cnt">Total 0, answered 0, open 0</span><div class="meter"><i id="mtr"></i></div><label><input type="checkbox" id="onlyOpen" checked> Only unanswered</label><button id="allRec" type="button">Confirm ★ for all open</button><button id="doneBtn" type="button" aria-live="polite">Done</button></div>
+<div class="bar"><b>Decision sheet</b><span id="cnt">Total 0, answered 0, open 0</span><a id="ack" href="#decT" hidden></a><div class="meter"><i id="mtr"></i></div><label><input type="checkbox" id="onlyOpen" checked> Only unanswered</label><button id="allRec" type="button">Confirm ★ for all open</button><button id="doneBtn" type="button" aria-live="polite">Done</button></div>
 <main id="main" class="hideAns">
 <h1>Sample page: 3 decisions</h1>
 <p class="lede">Each card holds its context, then options. ★ is preselected; every card also has (s) Skip this task for now. After you answer, press Done.</p>
@@ -55,7 +64,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 <div id="qs"></div>
 <h2>Decided</h2>
 <p id="alldone" class="note" hidden>All answered. Press Done.</p>
-<div class="scroll"><table><thead><tr><th>Q</th><th>Choice</th><th>Comment</th><th>When</th></tr></thead><tbody id="dec"></tbody></table></div>
+<div class="scroll"><table id="decT"><thead><tr><th>Q</th><th>Choice</th><th>Comment</th><th>When</th><th>State</th></tr></thead><tbody id="dec"></tbody></table></div>
 </main>
 <script>
 {
@@ -87,7 +96,7 @@ for (const q of Q) {
   <div class="opts">${q.o.map(o => `<label class="opt${o.k===q.rec?' on':''}"><span class="t"><input type="radio" name="${q.id}" value="${o.k}"${o.k===q.rec?' checked':''}><span>(${o.k}) ${o.t}</span>${o.k===q.rec?'<span class="star">★ rec</span>':''}</span><div class="mock">${o.m}</div></label>`).join('')}</div>
   <p class="rec"><b>★ (${q.rec})</b> ${q.why}</p>
   <textarea placeholder="Comment (optional)" aria-label="Comment for ${q.id}"></textarea>
-  <div class="row"><button type="button" class="cf">Confirm answer</button><button type="button" class="ghost ro" hidden>Reopen</button><span class="done" hidden></span></div></section>`;
+  <div class="row"><button type="button" class="cf">Confirm answer</button><button type="button" class="ghost ro" hidden>Reopen</button><span class="done" hidden></span><span class="stt" hidden></span></div></section>`;
 }
 qs.innerHTML = html;
 const card = id => document.getElementById(id);
@@ -106,8 +115,9 @@ function paint() {
   document.getElementById('cnt').textContent = `Total ${Q.length}, answered ${a}, open ${Q.length - a}`;
   document.getElementById('mtr').style.width = (a / Q.length * 100) + '%';
   document.getElementById('alldone').hidden = a < Q.length;
-  const rows = Q.filter(q => ans[q.id]?.answered).map(q => { const r = ans[q.id]; return `<tr><td>${q.id}</td><td>(${esc(r.choice)}) ${esc(q.o.find(o => o.k === r.choice)?.t)}</td><td>${esc(r.comment)}</td><td>${esc((r.at || '').slice(0, 16).replace('T', ' '))}</td></tr>`; });
-  document.getElementById('dec').innerHTML = rows.join('') || '<tr><td colspan="4">Nothing answered yet.</td></tr>';
+  const rows = Q.filter(q => ans[q.id]?.answered).map(q => { const r = ans[q.id]; return `<tr><td>${q.id}</td><td>(${esc(r.choice)}) ${esc(q.o.find(o => o.k === r.choice)?.t)}</td><td>${esc(r.comment)}</td><td>${esc((r.at || '').slice(0, 16).replace('T', ' '))}</td><td class="stc" data-q="${q.id}">${stCell(q.id)}</td></tr>`; });
+  document.getElementById('dec').innerHTML = rows.join('') || '<tr><td colspan="5">Nothing answered yet.</td></tr>';
+  paintStatus();
 }
 function sync(c) { for (const l of c.querySelectorAll('.opt')) l.classList.toggle('on', l.querySelector('input').checked); }
 async function save(q, answered) {
@@ -135,12 +145,66 @@ doneBtn.addEventListener('click', async () => {
   doneBtn.disabled = true; doneBtn.textContent = 'Sending'; let saved = false, sent = false;
   await Promise.allSettled([...saving]);
   await Promise.all([
-    (async () => { try { if (!db) return; await db.doc('meta/done').set({at: new Date().toISOString(), round: ROUND, session: PAGE.session, ticket: PAGE.ticket}); saved = true; } catch { /* said below */ } })(),
+    (async () => { try { if (!db) return; await db.doc('meta/done').set({kind: 'done', at: new Date().toISOString(), round: ROUND, session: PAGE.session, ticket: PAGE.ticket}); saved = true; gotDone(); } catch { /* said below */ } })(),
     (async () => { try { const comments = window.claude ? await window.claude.use('comments') : null; if (!comments || await comments.canSendToClaude() !== 'available') return;
       await comments.sendToClaude({anchor: await comments.anchorFor(doneBtn), text: `Owner pressed Done: answers saved in db collection answers, round ${ROUND}. Read them and continue.`}); sent = true; } catch { /* Com tells the session */ } })(),
   ]);
   doneBtn.textContent = sent ? `Sent to ${PAGE.session}` : saved ? `Saved; Com will tell ${PAGE.session}` : 'Not sent: write "answered" in the chat'; doneBtn.disabled = false;
 });
+// status: what happened to each answer, and the closed screen. Keep this block the same on all question pages.
+// The session that made the page writes meta/ack and status/<qid> with round = ROUND (artifact-page/page-status.mjs, PAGE-STATUS.md).
+// Two snapshots, no polling. Closed = meta/done and every card done or kept: the page writes meta/archived once, then calls window.close().
+const ST = {received: 'Received', building: 'Building', done: 'Done', kept: 'Kept'};
+const ICO = {received: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', building: '<path d="M4 20h16"/><path d="M7 16V9l5-4 5 4v7"/>', done: '<path d="M20 6 9 17l-5-5"/>', kept: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>'};
+const stat = Object.create(null), meta = Object.create(null), TITLE0 = document.title; let doneLocal = false, closeOnce = false, subs = [];
+const stName = s => { const k = String(s ?? '').trim().toLowerCase(); return Object.hasOwn(ST, k) ? k : ''; };
+const stOwn = id => stName(stat[id]?.state);
+const stateOf = id => stOwn(id) || (meta.ack && ans[id]?.answered ? 'received' : '');
+const stChip = (s, v) => `<svg class="ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[s]}</svg><span class="lbl">${ST[s]}</span>${v && v.commit ? `<code class="sha">${esc(String(v.commit).slice(0, 7))}</code>` : ''}`;
+function stCell(id) { const s = stateOf(id); if (!s) return '-'; const v = stOwn(id) ? stat[id] : null; return stChip(s, v) + (v && v.note ? ` <span class="nt">${esc(v.note)}</span>` : ''); }
+function paintStatus() {
+  let d = 0, k = 0;
+  for (const q of Q) {
+    const own = stOwn(q.id), s = stateOf(q.id), c = card(q.id), el = c && c.querySelector('.stt');
+    if (own === 'done') d++; if (own === 'kept') k++;
+    if (!el) continue;
+    el.hidden = !s; el.innerHTML = s ? stChip(s, own ? stat[q.id] : null) : '';
+    if (s) el.dataset.state = s; else el.removeAttribute('data-state');
+    if (own && stat[q.id].note) el.title = String(stat[q.id].note); else el.removeAttribute('title');
+  }
+  for (const td of document.querySelectorAll('#decT td.stc')) { const s = stateOf(td.dataset.q); td.innerHTML = stCell(td.dataset.q); if (s) td.dataset.state = s; else td.removeAttribute('data-state'); }
+  const n = d + k, a = document.getElementById('ack');
+  if (a) {
+    const t = meta.ack ? Date.parse(meta.ack.receivedAt) : NaN, hm = Number.isNaN(t) ? '--:--' : new Date(t).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
+    a.textContent = meta.ack ? `Received ${hm}, Done ${n} of ${Q.length}` : Object.keys(stat).length ? `Done ${n} of ${Q.length}` : '';
+    a.hidden = !a.textContent;
+  }
+  const closed = (doneLocal || !!meta.done) && Q.length > 0 && n === Q.length, cl = document.getElementById('closed');
+  if (!cl) return;
+  if (!closed) { if (document.body.classList.contains('closed')) document.title = TITLE0; document.body.classList.remove('closed'); cl.hidden = true; return; }
+  const at = Date.parse(meta.archived?.at), put = (i, v) => { const e = document.getElementById(i); if (e) e.textContent = v; };
+  put('clTicket', `${PAGE.ticket}: ${TITLE0}`); put('clCount', `${Q.length} of ${Q.length} closed: ${d} done, ${k} kept`);
+  put('clDate', 'Closed ' + (Number.isNaN(at) ? new Date() : new Date(at)).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}));
+  document.body.classList.add('closed'); cl.hidden = false; document.title = 'Closed: ' + TITLE0;
+  if (!closeOnce) { closeOnce = true; (async () => {
+    try { if (db && !meta.archived) await db.doc('meta/archived').set({kind: 'archived', at: new Date().toISOString(), round: ROUND, session: PAGE.session, ticket: PAGE.ticket}); } catch { /* the page stays closed */ }
+    finally { try { window.close(); } catch { /* a tab a person opened stays open */ } }
+  })(); }
+}
+function gotDone() { doneLocal = true; paintStatus(); }
+function watchStatus() {
+  if (!db) return;
+  for (const f of subs) if (typeof f === 'function') try { f(); } catch { /* already closed */ }
+  subs = [['status', stat, v => v.q], ['meta', meta, v => v.kind]].map(([c, map, key]) => {
+    try { return db.collection(c).where('round', '==', ROUND).onSnapshot(snap => {
+      for (const x of Object.keys(map)) delete map[x];
+      for (const doc of (snap && snap.docs) || []) { const v = doc.data ? doc.data() : null; const id = v && typeof v === 'object' ? String(key(v) || doc.id || '') : ''; if (id) map[id] = v; }
+      paintStatus();
+    }, () => { /* the answers part shows the db message */ }); } catch { return null; }
+  });
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && db) watchStatus(); });
+// status-end
 paint();
 const t = setTimeout(() => { if (!db) document.getElementById('dbmsg').hidden = false; }, 10000);
 (async () => {
@@ -152,8 +216,10 @@ const t = setTimeout(() => { if (!db) document.getElementById('dbmsg').hidden = 
       for (const d of snap.docs) { const v = d.data(); if (v && v.q) ans[v.q] = v; }
       paint();
     }, () => { document.getElementById('dbmsg').hidden = false; });
+    watchStatus();
   } catch (e) { document.getElementById('dbmsg').hidden = false; }
 })();
 }
 </script>
+<div id="closed" hidden><h1>All done, closed</h1><p id="clTicket"></p><p id="clCount"></p><p id="clDate"></p></div>
 </body></html>
