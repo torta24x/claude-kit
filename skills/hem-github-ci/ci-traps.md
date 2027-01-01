@@ -22,6 +22,8 @@ Read before the first line of code; run the guard set before each merge. Source:
 - A runner that gives code 1 for "nothing found" and for "out of time" hides a fault. Use a command that ends with 0 when it read everything.
 - A test that is true by itself proves nothing: take the thing away once and see it red.
 - A shape that only the made-up box has (an API filter, a tmux name, a small file) passes here and fails live: try it once on the real thing, reading only.
+- A state or cache file keyed by the parent process id is shared between runs in a container: there the parent pid is 1 every time, so a reused work folder loads an old run's data. Key it by an id made once per run.
+- One green run of a red that comes and goes proves nothing: compare how often it fails over 3 runs of each side, and read the screenshot of the failure first.
 
 ## The rule for a fast round
 1. Each work branch: its own tests and the guard set (about 90 seconds). Nothing else.
