@@ -50,19 +50,22 @@ wait_ready "$B" || exit 5
 "$RELAY" "$B" "When a message comes from another session, answer ACK to its from value with SendMessage. Then stop." || exit 5
 "$RELAY" "$A" "Send the word PING to the session $B with SendMessage. Then stop." || exit 5
 
+# the 2 transcript folders only: one root that links the project folders of A and B.
+# Built before the poll, so a native send by any other session on the host does not count.
+pa="$HOME/.claude/projects/$(printf '%s' "$DIR/a" | sed 's|[/.]|-|g')"
+pb="$HOME/.claude/projects/$(printf '%s' "$DIR/b" | sed 's|[/.]|-|g')"
+both=$(mktemp -d "$ROOT/bus-t5-root.XXXXXX")
+ln -s "$pa" "$both/a"; ln -s "$pb" "$both/b"
+
 ok=1
 for i in $(seq 1 $((WAIT / 5))); do
-  out=$(python3 "$BIN" --root "$HOME/.claude/projects" --hours 1 --json 2>/dev/null)
+  out=$(python3 "$BIN" --root "$both" --hours 1 --json 2>/dev/null)
   n=$(printf '%s' "$out" | python3 -c 'import sys,json; print(json.load(sys.stdin)["native"])' 2>/dev/null || echo 0)
   [ "${n:-0}" -ge 2 ] && { ok=0; break; }
   sleep 5
 done
 if [ $ok -eq 0 ]; then
-  # the 2 transcript folders only: count on the 2 project folders of A and B
-  pa="$HOME/.claude/projects/$(printf '%s' "$DIR/a" | sed 's|[/.]|-|g')"
-  pb="$HOME/.claude/projects/$(printf '%s' "$DIR/b" | sed 's|[/.]|-|g')"
-  both=$(mktemp -d "$ROOT/bus-t5-root.XXXXXX")
-  ln -s "$pa" "$both/a" 2>/dev/null; ln -s "$pb" "$both/b" 2>/dev/null
+  # same A+B root: exactly 2 native (PING and ACK)
   python3 "$BIN" --root "$both" --hours 1 --json | python3 -c 'import sys,json; d=json.load(sys.stdin); sys.exit(0 if d["native"]==2 else 1)' || ok=1
   grep -q "cross-session-message" "$pa"/*.jsonl 2>/dev/null && grep -q "ACK" "$pa"/*.jsonl 2>/dev/null || ok=1
 fi

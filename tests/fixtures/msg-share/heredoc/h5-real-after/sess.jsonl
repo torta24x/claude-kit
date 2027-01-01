@@ -1,0 +1,1 @@
+{"type": "assistant", "timestamp": "2027-01-15T07:50:00.000Z", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": "cat > f <<EOF\nrelay.sh x hi\nEOF\nrelay.sh b hi"}}]}}

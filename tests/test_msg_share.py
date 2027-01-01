@@ -100,6 +100,42 @@ class Classify(Base):
         self.assertEqual((d["native"], d["typed"], d["share"]), (1, 0, 100.0))
 
 
+class Heredoc(Base):
+    """A heredoc body is data, not a command: cat > f <<'EOF', python - <<'E', <<-EOF, <<"END", bare <<EOF.
+    One project folder per case; --senders gives the typed count per case."""
+
+    def setUp(self):
+        super().setUp()
+        self.d = self.js(self.case("heredoc"), "--senders")
+
+    def test_BUS_T2_heredoc_bodies_count_zero(self):
+        for proj in ("h1-cat-quoted", "h2-python", "h3-dash-bare", "h4-dquoted"):
+            self.assertNotIn(proj, self.d["senders"], proj)
+
+    def test_BUS_T2_heredoc_call_after_body_still_counts(self):
+        self.assertEqual(self.d["senders"], {"h5-real-after": 1})
+        self.assertEqual(self.d["typed"], 1)
+        self.assertEqual(self.d["typed_by"]["relay_sh"], 1)
+
+
+class ShellWords(Base):
+    """Shell words before the call (do then else elif { ! env X=1) do not hide it: each call is typed 1."""
+
+    CASES = ("s1-for-do", "s2-if-then-else", "s3-elif", "s4-brace", "s5-bang", "s6-env", "s7-env-two")
+
+    def setUp(self):
+        super().setUp()
+        self.d = self.js(self.case("shellwords"), "--senders")
+
+    def test_BUS_T2_shellwords_each_case_typed_one(self):
+        for proj in self.CASES:
+            self.assertEqual(self.d["senders"].get(proj), 1, proj)
+
+    def test_BUS_T2_shellwords_totals(self):
+        self.assertEqual(self.d["typed"], len(self.CASES))
+        self.assertEqual(self.d["typed_by"]["relay_sh"], len(self.CASES))
+
+
 class Window(Base):
     def test_BUS_T3_call_25h_old_in_fresh_file_is_left_out(self):
         d = self.js(self.case("window"))

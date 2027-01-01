@@ -1,0 +1,1 @@
+{"type": "assistant", "timestamp": "2027-01-15T07:50:00.000Z", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": "cat <<-EOF > g\n\trelay.sh a b\n\ttmux send-keys -t a hi Enter\n\tEOF"}}]}}
