@@ -24,6 +24,7 @@ Read before the first line of code; run the guard set before each merge. Source:
 - A shape that only the made-up box has (an API filter, a tmux name, a small file) passes here and fails live: try it once on the real thing, reading only.
 - A state or cache file keyed by the parent process id is shared between runs in a container: there the parent pid is 1 every time, so a reused work folder loads an old run's data. Key it by an id made once per run.
 - One green run of a red that comes and goes proves nothing: compare how often it fails over 3 runs of each side, and read the screenshot of the failure first.
+- A push over SSH fails when the pre-push hook runs for more than about 10 minutes: GitHub drops the idle link. For a long pre-push, push over HTTPS, or keep the SSH link alive (ServerAliveInterval).
 
 ## The rule for a fast round
 1. Each work branch: its own tests and the guard set (about 90 seconds). Nothing else.
