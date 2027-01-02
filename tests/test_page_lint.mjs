@@ -104,4 +104,17 @@ expectFault('SET-T31', 'bad-l5-dash.html', 'Q2', 'L5');
   }
 }
 console.log(bad ? `FAILED ${bad}` : 'ALL OK');
+// T47 L6 card order: one card format on every question page
+{
+  const l6 = (name) => { const r = run(fx(name)); return [r, r.lines.some((p) => p[2] === 'L6')]; };
+  for (const [name, what] of [['bad-l6-no-more.html', 'no More details fold'], ['bad-l6-no-remark.html', 'no Remark box'], ['bad-l6-order.html', 'options before More details']]) {
+    const [r, has] = l6(name);
+    ok('SET-T47', `${name}: ${what} = exit 1 with an L6 line`, r.code === 1 && has, JSON.stringify([r.code, r.out.slice(0, 200)]));
+  }
+  const [r, has] = l6('clean-l6.html');
+  ok('SET-T47', 'question, More details, options, Remark, Confirm in order = clean', r.code === 0 && !has, JSON.stringify([r.code, r.out.slice(0, 200)]));
+  const t = run(join(KIT, 'artifact-page', 'template.html'));
+  ok('SET-T47', 'the kit template passes L6', !t.lines.some((p) => p[2] === 'L6'), t.out.slice(0, 300));
+}
+
 process.exit(bad ? 1 : 0);

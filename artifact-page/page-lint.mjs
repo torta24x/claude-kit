@@ -2,7 +2,7 @@
 // page-lint.mjs: read-only checks for artifact and question pages.
 // Usage: node page-lint.mjs <page.html> [more]
 // Exit 0 clean, 1 faults, 2 cannot read a file or cannot parse the card array.
-// Rules: L1 double escape, L2 cut text, L3 option key twice, L4 star, L5 code token repeated.
+// Rules: L1 double escape, L2 cut text, L3 option key twice, L4 star, L5 code token repeated, L6 card order.
 // Waiver: a line "lint-ok: <rule> <card id> <reason>" in the page (in a comment).
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -24,6 +24,9 @@ Rules:
   L4 star: rec missing, empty or not an option key; a typed star in t, q or o[].t;
      static: a star inside .opt[data-k=X] of a card with data-rec=Y.
   L5 one code token (Q6, M1, T-12) 3 or more times in one title t.
+  L6 card order: each question card markup (an element with class "q", in the page
+     or in a script template) holds, in this order: the question, a closed "More details" fold,
+     the options (class "opts"), a Remark box (a textarea that names "Remark"), Confirm.
 Waiver: "lint-ok: <rule> <card id> <reason>" anywhere in the page; the fault prints WAIVED.`;
 
 const ENT_Q = /&(?:quot|amp|lt|gt|#39|nbsp);/;
@@ -211,6 +214,34 @@ function evalQ(text) {
   return v;
 }
 
+
+// L6: the card markup from class="q" to its Confirm button, in page text or script text.
+const CARD_START = /<(?:section|div)\b[^>]*\bclass\s*=\s*["'](?:[^"']*\s)?q(?:\s[^"']*)?["']/g;
+function cardOrder(text) {
+  const out = [];
+  let m;
+  CARD_START.lastIndex = 0;
+  while ((m = CARD_START.exec(text))) {
+    const rest = text.slice(m.index);
+    const end = rest.search(/Confirm/);
+    const seg = end < 0 ? rest.slice(0, 4000) : rest.slice(0, end + 7);
+    const at = (re) => { const i = seg.search(re); return i < 0 ? -1 : i; };
+    const iQ = at(/Question|\$\{\s*(?:esc\()?q\.q\b/);
+    const iMore = at(/<details\b(?![^>]*\bopen\b)[^>]*>\s*<summary[^>]*>\s*More details/i);
+    const iOpts = at(/class\s*=\s*["'](?:[^"']*\s)?opts\b/);
+    const iRem = at(/<textarea\b[^>]*Remark/i);
+    const iConf = end < 0 ? -1 : seg.length - 7;
+    if (iMore < 0) out.push('no closed More details fold');
+    if (iRem < 0) out.push('no Remark box');
+    if (iConf < 0) out.push('no Confirm');
+    const order = [iQ, iMore, iOpts, iRem, iConf];
+    if (!out.length && order.every((i) => i >= 0) && !order.every((v, i) => i === 0 || v > order[i - 1])) out.push('order is not question, More details, options, Remark, Confirm');
+    if (!out.length && (iQ < 0 || iOpts < 0)) out.push('no question or no options');
+    if (out.length) break;
+  }
+  return out;
+}
+
 const words = s => (String(s).toLowerCase().match(/[a-z]+/g) || []);
 
 // min: 40 for a static block; card strings have no minimum
@@ -305,9 +336,12 @@ function lintFile(file) {
     }
   }
 
+  // L6 card order: once per page (the card template is one for all cards)
+  for (const why of cardOrder(html)) faults.push({ id: 'cards', rule: 'L6', text: why });
+
   // waivers
   const waivers = [];
-  const wre = /lint-ok:\s*(L[1-5])\s+(\S+)/g;
+  const wre = /lint-ok:\s*(L[1-6])\s+(\S+)/g;
   let wm;
   while ((wm = wre.exec(html))) waivers.push({ rule: wm[1], id: wm[2] });
   const lines = [];

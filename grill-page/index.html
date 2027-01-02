@@ -123,9 +123,10 @@ for (const q of Q) {
   if (q.p !== tier) { tier = q.p; html += `<h2 class="tier" data-p="${tier}">P${tier} ${['money, process or big branches','what gets built next','close or tidy'][tier]}</h2>`; }
   html += `<section class="q" id="${q.id}" data-p="${q.p}"><h3><span class="tag p${q.p}">P${q.p}</span>${q.id}: ${q.t}</h3>
   <p class="meta"><b>Module:</b> ${q.mod}</p><p class="meta"><b>Question:</b> ${q.q}</p><p class="meta"><b>Example:</b> ${q.ex}</p>
+  <details class="more"><summary>More details</summary>${q.more || esc(q.ex)}</details>
   <div class="opts">${q.o.map(o => `<label class="opt${o.k===q.rec?' on':''}"><span class="t"><input type="radio" name="${q.id}" value="${o.k}"${o.k===q.rec?' checked':''}><span>(${o.k}) ${o.t}</span>${o.k===q.rec?'<span class="star">★ rec</span>':''}</span><div class="mock">${o.m}</div></label>`).join('')}</div>
   <p class="rec"><b>★ (${q.rec})</b> ${q.why}</p>
-  <textarea placeholder="Comment (optional)" aria-label="Comment for ${q.id}"></textarea>
+  <textarea placeholder="Remark (optional)" aria-label="Remark for ${q.id}"></textarea>
   <div class="row"><button type="button" class="cf">Confirm answer</button><button type="button" class="ghost ro" hidden>Reopen</button><span class="done" hidden></span><span class="stt" hidden></span></div></section>`;
 }
 qs.innerHTML = html;

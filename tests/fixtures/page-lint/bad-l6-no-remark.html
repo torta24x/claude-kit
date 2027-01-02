@@ -1,0 +1,9 @@
+<!doctype html><html><head><title>Lint L6 fixture</title></head><body><main id="qs"></main>
+<script>
+const Q = [{id:'Q1',t:'A clean card',q:'Pick one.',ex:'x',why:'y',rec:'a',o:[{k:'a',t:'Yes',m:'yes'},{k:'b',t:'No',m:'no'}]}];
+let html='';
+for (const q of Q) {
+  html+=`<section class="q" id="${q.id}"><h3>${q.t}</h3><p class="meta"><b>Question:</b> ${q.q}</p><details class="more"><summary>More details</summary>${q.ex}</details><div class="opts">${q.o.map(o=>o.t).join("")}</div><textarea placeholder="Comment (optional)"></textarea>
+  <div class="row"><button type="button" class="cf">Confirm</button></div></section>`;
+}
+</script></body></html>
